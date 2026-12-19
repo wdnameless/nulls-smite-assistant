@@ -196,3 +196,16 @@
 - [x] **Рамка миникарты привязана к разрешению**: сохраняются `minimap_screen [W,H]`; при другом разрешении `minimap_rect` масштабируется и клампится в экран.
 - [x] **Конфликт Alt+Shift убран**: дефолт менеджера оверлеев → `Alt+G` (миграция старого значения в `_rebuild_shortcuts`), подписи в меню/настройках обновлены; новый хоткей `camp_menu` = `Alt+J`.
 - [x] Спавн-маркеры в одной точке сворачиваются в один (ближайший/активный); в калибровке подписи чередуются вверх/вниз.
+
+
+## 19. Итерация 1.4.3 (19.12.2026) — авто-пики врагов из лога + тесты
+- [x] **`LogHWBanPickDraft ... <Бог> locked. Local Team: N, Task Team: M`** — живая находка: лог пишет составы обеих команд (Task Team == Local Team → союзники, иначе враги). `GameScanner.draft_roster` + `_parse_draft_lock` / `_apply_draft_lock`; при старте посреди драфта pre-scan берёт roster из лога; новый draft Setup сбрасывает roster.
+- [x] `AssistantOverlays.set_draft_roster(allies, enemies)` → авто-заполнение `assistant_enemies` (конфиг), мгновенный refresh драфта (контр-пики против реальных врагов) и предметов.
+- [x] **Тесты** `tests/` (pytest, 43 теста): qol, advisor, update_feed, scanner helpers, scanner tail (живой поток лога → сигналы и roster), overlays (фазы/миникарта/калибровка/лагери/менеджер/async), settings & tier dialog.
+- [x] Живой прогон 1.4.2 в реальном драфте: синхронизация по логу сработала (draft → `assistant_my_god: Gilgamesh`, Alt+G миграция, Alt+N/Alt+J зарегистрированы).
+- [x] `update_feed`: GitHub API (свежий) первым, CDN/raw — фолбэком (уже в 1.4.3 exe).
+
+
+## 20. Итерация 1.4.4 (19.12.2026) — фикс pre-scan «draft после загрузки карты»
+- [x] Живой тест 1.4.3 показал: если приложение стартует после драфта, когда карта уже загружена, но строки `Match State ... InProgress` ещё нет (Conquest F2P), pre-scan ошибочно считал фазу «draft» и показывал старый roster. Теперь draft-фаза из pre-scan только если после setup не было `Bringing World /Game/Maps/...` (не Lobbies); иначе fallback-синхронизация часов по timestamp строки загрузки карты.
+- [x] Тест `test_scanner_mid_match_after_draft_pre_scan` (44 теста всего).

@@ -18,6 +18,7 @@ class GameScanner(QThread):
     match_clock_started = pyqtSignal(float)  # epoch (s) of the log line 'Match State Changed ... to InProgress'
     match_ended = pyqtSignal()             # Match State Changed -> LeavingMap
     game_mode_changed = pyqtSignal(str)    # 'Conquest' | 'Joust' | 'Arena' | ...
+    draft_roster = pyqtSignal(list, list)  # (allies, enemies) from LogHWBanPickDraft "locked" lines
 
     _MODE_BY_MAP = {"joust": "Joust", "conquest": "Conquest", "arena": "Arena",
                     "assault": "Assault", "duel": "Duel"}
@@ -64,6 +65,8 @@ class GameScanner(QThread):
         self.last_emitted_god = None
         self.last_internal_model = None
         self.current_mode = None
+        self.draft_allies = []
+        self.draft_enemies = []
 
     def _load_aliases(self):
         """Ładuje słownik aliasów językowych z pliku JSON."""
@@ -187,6 +190,38 @@ class GameScanner(QThread):
         logger.warning(f"[Scanner] UWAGA: Nie rozpoznano boga z logu: '{localized_name}'. Czysty string: '{clean_name}'")
         return None
 
+    def _parse_draft_lock(self, line):
+        """(english_god, is_enemy) from a locked ban/pick draft line.
+
+        UE log: 'LogHWBanPickDraft: Warning: Nemesis locked. Local Team: 1, Task Team: 2'
+        Task Team == Local Team → our team, otherwise enemy team.
+        """
+        if "LogHWBanPickDraft" not in line or " locked. " not in line:
+            return None
+        m = re.search(
+            r"LogHWBanPickDraft:.*?:\s*(?:Warning:\s*)?(.+?)\s+locked\.\s*Local Team:\s*(\d+),\s*Task Team:\s*(\d+)",
+            line)
+        if not m:
+            return None
+        god = self._match_god_name(m.group(1).strip())
+        if not god:
+            return None
+        return god, (m.group(2) != m.group(3))
+
+    def _apply_draft_lock(self, line, emit=True):
+        parsed = self._parse_draft_lock(line)
+        if not parsed:
+            return False
+        god, enemy = parsed
+        lst = self.draft_enemies if enemy else self.draft_allies
+        if god in lst:
+            return False
+        lst.append(god)
+        if emit:
+            logger.info(f"[Scanner] Draft roster: allies={self.draft_allies} enemies={self.draft_enemies}")
+            self.draft_roster.emit(list(self.draft_allies), list(self.draft_enemies))
+        return True
+
     def run(self):
         log_dir = os.path.dirname(self.log_path)
         
@@ -214,6 +249,9 @@ class GameScanner(QThread):
                 _last_state_line = None
                 _last_state_idx = -1
                 _last_draft_idx = -1
+                _last_map_idx = -1
+                _last_map_line = None
+                _pre_locks = []
                 for _idx, h_line in enumerate(_pre_text.splitlines()):
                     if "Match State Changed" in h_line and "LogGameMode" in h_line:
                         _last_state_line = h_line
@@ -221,6 +259,11 @@ class GameScanner(QThread):
                     if ("TransitionToDraftState" in h_line and "CharacterDraft" in h_line
                             and "Setup" in h_line):
                         _last_draft_idx = _idx
+                    if "Bringing World /Game/Maps/" in h_line and "/Game/Maps/Lobbies/" not in h_line:
+                        _last_map_idx = _idx
+                        _last_map_line = h_line
+                    if "LogHWBanPickDraft" in h_line and " locked. " in h_line:
+                        _pre_locks.append((_idx, h_line))
                     if "Ally 0 Skin" in h_line:
                         match = re.search(r"Ally 0 Skin (.+?)$", h_line)
                         if match and match.group(1).strip():
@@ -238,9 +281,24 @@ class GameScanner(QThread):
                 if _initial_in_progress is not None:
                     logger.info("[Scanner] Wykryto aktywny mecz (InProgress) — synchronizuję zegar z logu.")
                     self.match_clock_started.emit(_initial_in_progress)
-                elif _last_draft_idx != -1 and _last_draft_idx > _last_state_idx:
+                elif (_last_draft_idx != -1 and _last_draft_idx > _last_state_idx
+                      and _last_map_idx < _last_draft_idx):
                     logger.info("[Scanner] Wykryto aktywny draft — synchronizuję fazę.")
+                    self.draft_allies = []
+                    self.draft_enemies = []
+                    for _idx, h_line in _pre_locks:
+                        if _idx > _last_draft_idx:
+                            self._apply_draft_lock(h_line, emit=False)
                     self.lobby_joined.emit()
+                    if self.draft_allies or self.draft_enemies:
+                        logger.info(f"[Scanner] Aktywny draft — roster z logu: allies={self.draft_allies} enemies={self.draft_enemies}")
+                        self.draft_roster.emit(list(self.draft_allies), list(self.draft_enemies))
+                elif (_last_map_line is not None and _last_map_idx > _last_state_idx
+                      and _last_map_idx > _last_draft_idx):
+                    # Draft ended and the map loaded, but no InProgress state line yet/at all
+                    # (seen live with Conquest F2P): sync the match clock from the map-load line.
+                    logger.info("[Scanner] Wykryto załadowaną mapę bez stanu InProgress — synchronizuję zegar z ładowania mapy.")
+                    self.match_clock_started.emit(self._line_epoch(_last_map_line))
                 
                 # Zabezpieczenie fizycznego rozmiaru pliku
                 f.seek(0, os.SEEK_END)
@@ -267,7 +325,13 @@ class GameScanner(QThread):
                     if "TransitionToDraftState" in line and "CharacterDraft" in line:
                         if "Setup" in line:
                             self.last_emitted_god = None
+                            self.draft_allies = []
+                            self.draft_enemies = []
                             self.lobby_joined.emit()
+                            self.draft_roster.emit([], [])
+
+                    if "LogHWBanPickDraft" in line and " locked. " in line:
+                        self._apply_draft_lock(line)
 
                     if "Bringing World /Game/Maps/" in line and "/Game/Maps/Lobbies/" not in line:
                         logger.info("[Scanner] Wykryto załadowanie mapy meczowej (Start meczu).")

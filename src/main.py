@@ -20,7 +20,7 @@ from core.translations import Translator, _t
 from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 
-CURRENT_VERSION = "1.4.2"
+CURRENT_VERSION = "1.4.4"
 API_BASE_URL = "https://kuzenbot.duckdns.org/api/v1"
 
 STATE_LOADING = "loading"
@@ -431,6 +431,7 @@ class SmiteController(QObject):
             self.scanner.match_clock_started.connect(self.assistant.on_clock_start)
             self.scanner.match_ended.connect(self.assistant.on_clock_stop)
             self.scanner.game_mode_changed.connect(self.assistant.set_mode)
+            self.scanner.draft_roster.connect(self.assistant.set_draft_roster)
         self.process_monitor.game_started.connect(self.on_game_started)
         self.process_monitor.game_stopped.connect(self.on_game_stopped)
         self.overlay.position_changed.connect(self._on_overlay_position_changed)

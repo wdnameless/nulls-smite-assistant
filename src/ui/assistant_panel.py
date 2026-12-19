@@ -785,6 +785,18 @@ class AssistantOverlays(QObject):
             self.set_my_god(god_name)
         self._refresh_allies()
 
+    def set_draft_roster(self, allies, enemies):
+        """Draft roster from game log (LogHWBanPickDraft locked lines): auto-fill enemies."""
+        names = [str(g) for g in (enemies or []) if g][:5]
+        if names == list(self.enemies):
+            return
+        self.enemies = names
+        self._config["assistant_enemies"] = names
+        self._save()
+        self._refresh_static_texts()
+        self.refresh_draft()
+        self.refresh_items()
+
     def clear_draft(self):
         self._allies.clear()
         self._refresh_allies()
