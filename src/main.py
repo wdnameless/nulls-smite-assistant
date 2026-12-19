@@ -20,8 +20,9 @@ from core.translations import Translator, _t
 from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 
-CURRENT_VERSION = "1.4.4"
-API_BASE_URL = "https://kuzenbot.duckdns.org/api/v1"
+CURRENT_VERSION = "1.5.0"
+# External builds/stats backend (legacy upstream KuzenBot server; override with env).
+API_BASE_URL = os.getenv("NULLS_BUILDS_API_URL", "https://kuzenbot.duckdns.org/api/v1")
 
 STATE_LOADING = "loading"
 STATE_DATA = "data"
@@ -36,11 +37,11 @@ from PyQt6.QtCore import QThread, pyqtSignal, Qt, QObject, QTimer, QPoint
 from PyQt6.QtGui import QGuiApplication, QIcon, QPixmapCache
 
 def get_appdata_dir():
-    """Zwraca i ewentualnie tworzy folder KuzenBot w AppData/Local użytkownika."""
+    """Zwraca i ewentualnie tworzy folder Null's Smite Assistant w AppData/Local użytkownika."""
     appdata = os.environ.get('LOCALAPPDATA', os.path.expanduser('~'))
-    kuzen_dir = os.path.join(appdata, "KuzenBot")
-    os.makedirs(kuzen_dir, exist_ok=True)
-    return kuzen_dir
+    data_dir = os.path.join(appdata, "NullsSmiteAssistant")
+    os.makedirs(data_dir, exist_ok=True)
+    return data_dir
 
 def clean_old_cache(days_old=7):
     """Usuwa pliki cache grafik starsze niż podana liczba dni."""
@@ -50,8 +51,8 @@ def clean_old_cache(days_old=7):
     
     # Lista folderów, w których przetrzymujemy pobrane w locie grafiki
     dirs_to_clean = [
-        os.path.join(appdata, "KuzenBot", "cache", "items"),
-        os.path.join(appdata, "KuzenBot", "gods")           
+        os.path.join(appdata, "NullsSmiteAssistant", "cache", "items"),
+        os.path.join(appdata, "NullsSmiteAssistant", "gods")           
     ]
     
     now = time.time()
@@ -278,7 +279,7 @@ class ProcessMonitorWorker(QThread):
         self.running = False
 
 class UpdateCheckerWorker(QThread):
-    """Asynchronously checks the update feed (fork wdnameless/KuzenBot)."""
+    """Asynchronously checks the update feed (fork wdnameless/nulls-smite-assistant)."""
     update_available = pyqtSignal(str, str)
 
     def run(self):
@@ -286,7 +287,7 @@ class UpdateCheckerWorker(QThread):
             from core.update_feed import fetch_latest
             latest_version, download_url = fetch_latest(timeout=6.0)
             if not download_url:
-                download_url = "https://github.com/wdnameless/KuzenBot/releases"
+                download_url = "https://github.com/wdnameless/nulls-smite-assistant/releases"
             curr_parts = [int(x) for x in CURRENT_VERSION.split(".")]
             latest_parts = [int(x) for x in latest_version.split(".")]
             if latest_parts > curr_parts:
@@ -310,7 +311,7 @@ class UpdateDownloaderWorker(QThread):
             import time
             from urllib.parse import urlparse
             _ext = os.path.splitext(urlparse(self.download_url).path)[1] or ".exe"
-            installer_name = f"KuzenBot_Update_{int(time.time())}{_ext}"
+            installer_name = f"NullsSmiteAssistant_Update_{int(time.time())}{_ext}"
             installer_path = os.path.join(temp_dir, installer_name)
             
             def report_hook(block_num, block_size, total_size):
@@ -329,9 +330,9 @@ class SmiteController(QObject):
         super().__init__()
         self.app = QApplication(sys.argv)
         QPixmapCache.setCacheLimit(32768)  # 32 MB cache limit
-        self.app.setApplicationName("KuzenBot")
+        self.app.setApplicationName("NullsSmiteAssistant")
         self.app.setQuitOnLastWindowClosed(False)
-        self.server_name = "KuzenBot_SingleInstanceServer"
+        self.server_name = "NullsSmiteAssistant_SingleInstanceServer"
         self.socket = QLocalSocket()
         self.socket.connectToServer(self.server_name)
         
@@ -663,7 +664,7 @@ class SmiteController(QObject):
                 self.overlay.style().StandardPixmap.SP_ComputerIcon
             ))
             
-        self.tray_icon.setToolTip("KuzenBot")
+        self.tray_icon.setToolTip("Null's Smite Assistant")
 
         tray_menu = QMenu()
         self._tray_menu = tray_menu
@@ -1398,7 +1399,7 @@ class SmiteController(QObject):
             app_path = f'"{sys.executable}" "{os.path.abspath(sys.argv[0])}"'
             
         key_path = r"Software\Microsoft\Windows\CurrentVersion\Run"
-        app_name = "Smite2KuzenBot" # Unikalna nazwa w rejestrze
+        app_name = "Smite2Null's Smite Assistant" # Unikalna nazwa w rejestrze
         
         try:
             # Otwieramy klucz rejestru z prawami do zapisu
@@ -1537,17 +1538,17 @@ class SmiteController(QObject):
         waits for this process to exit, robocopies files over the app folder and relaunches."""
         import zipfile, tempfile, time as _time
         try:
-            staging = os.path.join(tempfile.gettempdir(), f"KuzenBot_update_{int(_time.time())}")
+            staging = os.path.join(tempfile.gettempdir(), f"Null's Smite Assistant_update_{int(_time.time())}")
             os.makedirs(staging, exist_ok=True)
             with zipfile.ZipFile(zip_path) as z:
                 z.extractall(staging)
             root = staging
             for r, _dirs, files in os.walk(staging):
-                if "KuzenBot_App.exe" in files:
+                if "NullsSmiteAssistant.exe" in files:
                     root = r
                     break
             else:
-                raise RuntimeError("KuzenBot_App.exe not found in update zip")
+                raise RuntimeError("NullsSmiteAssistant.exe not found in update zip")
             if not getattr(sys, "frozen", False):
                 raise RuntimeError("zip update is only for the frozen build")
             app_dir = os.path.dirname(os.path.abspath(sys.executable))
@@ -1558,14 +1559,14 @@ class SmiteController(QObject):
             return
 
         script = os.path.join(staging, "apply_update.cmd")
-        log = os.path.join(tempfile.gettempdir(), "kuzenbot_update.log")
-        exe_path = os.path.join(app_dir, "KuzenBot_App.exe")
+        log = os.path.join(tempfile.gettempdir(), "nulls-smite-assistant_update.log")
+        exe_path = os.path.join(app_dir, "NullsSmiteAssistant.exe")
         lines = [
             "@echo off",
             f'echo [%date% %time%] update "{root}" -^> "{app_dir}" >> "{log}"',
             ":wait",
             "ping -n 2 127.0.0.1 >nul",
-            'tasklist /FI "IMAGENAME eq KuzenBot_App.exe" | find /I "KuzenBot_App.exe" >nul',
+            'tasklist /FI "IMAGENAME eq NullsSmiteAssistant.exe" | find /I "NullsSmiteAssistant.exe" >nul',
             "if not errorlevel 1 goto wait",
             f'robocopy "{root}" "{app_dir}" /E /IS /IT /R:3 /W:2 /NFL /NDL /NJH /NJS /NP >> "{log}" 2>&1',
             f'start "" "{exe_path}"',

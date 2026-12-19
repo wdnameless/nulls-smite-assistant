@@ -39,7 +39,7 @@ class HomeScreen(QWidget):
         all_texts = data.get("welcome_subtitle", []) + data.get("eula_rules", [])
         
         # Losujemy
-        self.current_splash_text = random.choice(all_texts) if all_texts else "KuzenBot Ready"
+        self.current_splash_text = random.choice(all_texts) if all_texts else "Null's Smite Assistant Ready"
         
         self._build_ui()
 
@@ -316,7 +316,7 @@ class HomeScreen(QWidget):
             
             # Jeśli obecny tekst NIE występuje w wybranym języku (co jest pewne przy zmianie), losujemy nowy
             if self.current_splash_text not in all_texts:
-                self.current_splash_text = random.choice(all_texts) if all_texts else "KuzenBot Ready"
+                self.current_splash_text = random.choice(all_texts) if all_texts else "Null's Smite Assistant Ready"
             
             self.welcome_sub_lbl.setText(self.current_splash_text)
             

@@ -21,7 +21,7 @@ TRANSLATIONS = {
             "IF THE BOT FREEZES, IT'S AS SHOCKED AS I AM\nBY YOUR LAST PLAY"
         ],
         "eula_rules": [
-            "KUZENBOT IS NOT LIABLE FOR ANY LOST MATCHES",
+            "NULL'S SMITE ASSISTANT IS NOT LIABLE FOR ANY LOST MATCHES",
             "BY LAUNCHING THIS APP YOU WAIVE YOUR RIGHT\nTO COMPLAIN IN CHAT AFTER FIRST BLOOD",
             "THIS LICENSE AGREEMENT STRICTLY PROHIBITS\nSTEALING THE RED BUFF FROM YOUR MID LANER",
             "SYSTEM REQUIREMENTS: SOME RAM, A DECENT\nINTERNET CONNECTION, AND YOUR SOUL",
@@ -36,7 +36,7 @@ TRANSLATIONS = {
 
         "show_overlay": "Show Overlay",
         "tray_exit": "Exit",
-        "tray_running_title": "KuzenBot is running in background",
+        "tray_running_title": "Null's Smite Assistant is running in background",
         "tray_running_msg": "Smite 2 process not detected — minimized to system tray. Click here to open.",
         
         # Navigation & Toggle
@@ -234,7 +234,7 @@ TRANSLATIONS = {
             "JEŚLI BOT SIĘ ZAWIESI, TO ZNACZY, ŻE JEST TAK SAMO W\nSZOKUPO TWOIM OSTATNIM ZAGRANIU, JAK JA"
         ],
         "eula_rules": [
-            "KUZENBOT NIE PONOSI ODPOWIEDZIALNOŚCI ZA ŻADNE PRZEGRANE MECZE",
+            "NULL'S SMITE ASSISTANT NIE PONOSI ODPOWIEDZIALNOŚCI ZA ŻADNE PRZEGRANE MECZE",
             "URUCHAMIAJĄC TĘ APLIKACJĘ ZRZEKASZ SIĘ PRAWA\nDO NARZEKANIA NA CZACIE PO PIERWSZEJ ŚMIERCI (FIRST BLOOD)",
             "NINIEJSZA UMOWA LICENCYJNA SUROWO ZABRANIA\nKRADZIEŻY RED BUFFA TWOJEMU MID LANEROWI",
             "WYMAGANIA SYSTEMOWE: TROCHĘ RAM-U, STABILNE\nPOŁĄCZENIE Z INTERNETEM I TWOJA DUSZA",
@@ -246,7 +246,7 @@ TRANSLATIONS = {
         "update_btn_ext": "Aktualizacja ({version})",
         "show_overlay": "Pokaż nakładkę",
         "tray_exit": "Zakończ",
-        "tray_running_title": "KuzenBot działa w tle",
+        "tray_running_title": "Null's Smite Assistant działa w tle",
         "tray_running_msg": "Nie wykryto gry Smite 2 — aplikacja została ukryta w zasobniku. Kliknij tutaj, aby otworzyć.",
         "builds_toggle": "SPOŁECZNOŚĆ",
         "stats_toggle": "STATYSTYCZNE",
@@ -428,7 +428,7 @@ TRANSLATIONS = {
             "SI LE BOT PLANTE, IL EST AUSSI CHOQUÉ QUE MOI\nPAR VOTRE DERNIÈRE ACTION"
         ],
         "eula_rules": [
-            "KUZENBOT N'EST PAS RESPONSABLE DES MATCHS PERDUS",
+            "NULL'S SMITE ASSISTANT N'EST PAS RESPONSABLE DES MATCHS PERDUS",
             "EN LANÇANT CETTE APP VOUS RENONCEZ À VOTRE DROIT\nDE VOUS PLAINDRE DANS LE CHAT APRÈS LE PREMIER SANG",
             "CET ACCORD DE LICENCE INTERDIT STRICTEMENT\nDE VOLER LE RED BUFF DE VOTRE MID LANER",
             "CONFIGURATION REQUISE : UN PEU DE RAM, UNE CONNEXION\nINTERNET DÉCENTE ET VOTRE ÂME",
@@ -440,7 +440,7 @@ TRANSLATIONS = {
         "update_btn_ext": "Mise à jour ({version})",
         "show_overlay": "Afficher l'overlay",
         "tray_exit": "Quitter",
-        "tray_running_title": "KuzenBot fonctionne en arrière-plan",
+        "tray_running_title": "Null's Smite Assistant fonctionne en arrière-plan",
         "tray_running_msg": "Smite 2 non détecté — réduit dans la zone de notification. Cliquez ici pour ouvrir.",
         "builds_toggle": "COMMUNAUTÉ", "stats_toggle": "STATISTIQUE", "tab_general": "GÉNÉRAL", "tab_keybinds": "RACCOURCIS", "tab_visuals": "VISUELS",
         "build_source": "Source des Builds", "comm_builds": "Communauté", "stat_builds": "Statistique", "last_used": "Dernier Utilisé",
@@ -544,7 +544,7 @@ TRANSLATIONS = {
             "WENN DER BOT EINFRIERT, IST ER GENAUSO GESCHOCKT\nWIE ICH VON DEINEM LETZTEN PLAY"
         ],
         "eula_rules": [
-            "KUZENBOT HAFTET NICHT FÜR VERLORENE MATCHES",
+            "NULL'S SMITE ASSISTANT HAFTET NICHT FÜR VERLORENE MATCHES",
             "DURCH DAS STARTEN DIESER APP VERZICHTEST DU AUF\nDAS RECHT IM CHAT NACH FIRST BLOOD ZU MECKERN",
             "DIESE LIZENZVEREINBARUNG VERBIETET STRENGSTENS\nDEN RED BUFF VOM MID LANER ZU STEHLEN",
             "SYSTEMANFORDERUNGEN: ETWAS RAM, EINE GUTE\nINTERNETVERBINDUNG UND DEINE SEELE",
@@ -556,7 +556,7 @@ TRANSLATIONS = {
         "update_btn_ext": "Update ({version})",
         "show_overlay": "Overlay anzeigen",
         "tray_exit": "Beenden",
-        "tray_running_title": "KuzenBot läuft im Hintergrund",
+        "tray_running_title": "Null's Smite Assistant läuft im Hintergrund",
         "tray_running_msg": "Smite 2 nicht erkannt — in den Infobereich minimiert. Hier klicken zum Öffnen.",
         "builds_toggle": "COMMUNITY", "stats_toggle": "STATISTISCH", "tab_general": "ALLGEMEIN", "tab_keybinds": "TASTEN", "tab_visuals": "OPTIK",
         "build_source": "Build-Quelle", "comm_builds": "Community", "stat_builds": "Statistisch", "last_used": "Zuletzt",
@@ -660,7 +660,7 @@ TRANSLATIONS = {
             "SI EL BOT SE CONGELA, ESTÁ TAN SORPRENDIDO COMO YO\nPOR TU ÚLTIMA JUGADA"
         ],
         "eula_rules": [
-            "KUZENBOT NO SE HACE RESPONSABLE DE NINGUNA PARTIDA PERDIDA",
+            "NULL'S SMITE ASSISTANT NO SE HACE RESPONSABLE DE NINGUNA PARTIDA PERDIDA",
             "AL INICIAR ESTA APP RENUNCIAS A TU DERECHO\nA QUEJARTE EN EL CHAT TRAS LA PRIMERA SANGRE (FIRST BLOOD)",
             "ESTE ACUERDO DE LICENCIA PROHÍBE ESTRICTAMENTE\nROBAR EL BUFF ROJO A TU MID LANER",
             "REQUISITOS DEL SISTEMA: ALGO DE RAM, UNA CONEXIÓN\nA INTERNET DECENTE Y TU ALMA",
@@ -672,7 +672,7 @@ TRANSLATIONS = {
         "update_btn_ext": "Actualizar ({version})",
         "show_overlay": "Mostrar overlay",
         "tray_exit": "Salir",
-        "tray_running_title": "KuzenBot está en segundo plano",
+        "tray_running_title": "Null's Smite Assistant está en segundo plano",
         "tray_running_msg": "Smite 2 no detectado — minimizado a la bandeja del sistema. Haz clic aquí para abrir.",
         "builds_toggle": "COMUNIDAD", "stats_toggle": "ESTADÍSTICO", "tab_general": "GENERAL", "tab_keybinds": "ATAJOS", "tab_visuals": "VISUAL",
         "build_source": "Fuente", "comm_builds": "Comunidad", "stat_builds": "Estadístico", "last_used": "Último",
@@ -778,7 +778,7 @@ TRANSLATIONS = {
             "ЕСЛИ БОТ ЗАВИС, ТО ОН ТАКЖЕ ШОКИРОВАН ТВОИМ\nПОСЛЕДНИМ ПЛЕЕМ, КАК И Я"
         ],
         "eula_rules": [
-            "KUZENBOT НЕ НЕСЕТ ОТВЕТСТВЕННОСТИ ЗА ЛЮБЫЕ ПРОИГРАННЫЕ МАТЧИ",
+            "NULL'S SMITE ASSISTANT НЕ НЕСЕТ ОТВЕТСТВЕННОСТИ ЗА ЛЮБЫЕ ПРОИГРАННЫЕ МАТЧИ",
             "ЗАПУСКАЯ ЭТО ПРИЛОЖЕНИЕ, ВЫ ОТКАЗЫВАЕТЕСЬ ОТ ПРАВА\nЖАЛОВАТЬСЯ В ЧАТЕ ПОСЛЕ ПЕРВОЙ КРОВИ (FIRST BLOOD)",
             "ДАННОЕ ЛИЦЕНЗИОННОЕ СОГЛАШЕНИЕ СТРОГО ЗАПРЕЩАЕТ\nКРАСТЬ КРАСНЫЙ БАФФ У ВАШЕГО МИДЕРА",
             "СИСТЕМНЫЕ ТРЕБОВАНИЯ: НЕМНОГО RAM, СТАБИЛЬНЫЙ\nИНТЕРНЕТ И ВАША ДУША",
@@ -790,7 +790,7 @@ TRANSLATIONS = {
         "update_btn_ext": "Обновить ({version})",
         "show_overlay": "Показать оверлей",
         "tray_exit": "Выход",
-        "tray_running_title": "KuzenBot работает в фоне",
+        "tray_running_title": "Null's Smite Assistant работает в фоне",
         "tray_running_msg": "Smite 2 не обнаружен — приложение свернуто в системный трей. Нажмите здесь, чтобы открыть.",
         "builds_toggle": "СООБЩЕСТВО", "stats_toggle": "СТАТИСТИКА", "tab_general": "ОБЩИЕ", "tab_keybinds": "КНОПКИ", "tab_visuals": "ВИД",
         "build_source": "Источник", "comm_builds": "Сообщество", "stat_builds": "Статистические", "last_used": "Последний",
@@ -894,7 +894,7 @@ TRANSLATIONS = {
             "ЯКЩО БОТ ЗАВИС, ТО ВІН ТАКОЖ ШОКОВАНИЙ ТВОЇМ\nОСТАННІМ ПЛЕЄМ, ЯК І Я"
         ],
         "eula_rules": [
-            "KUZENBOT НЕ НЕСЕ ВІДПОВІДАЛЬНОСТІ ЗА ЖОДНІ ПРОГРАНІ МАТЧІ",
+            "NULL'S SMITE ASSISTANT НЕ НЕСЕ ВІДПОВІДАЛЬНОСТІ ЗА ЖОДНІ ПРОГРАНІ МАТЧІ",
             "ЗАПУСКАЮЧИ ЦЕЙ ДОДАТОК, ВИ ВІДМОВЛЯЄТЕСЯ ВІД ПРАВА\nСКАРЖИТИСЯ В ЧАТІ ПІСЛЯ ПЕРШОЇ КРОВІ (FIRST BLOOD)",
             "ЦЯ ЛІЦЕНЗІЙНА УГОДА СУВОРО ЗАБОРОНЯЄ\nКРАСТИ ЧЕРВОНИЙ БАФФ У ВАШОГО МІДЕРА",
             "СИСТЕМНІ ВИМОГИ: ТРОХИ RAM, СТАБІЛЬНИЙ\nІНТЕРНЕТ ТА ВАША ДУША",
@@ -906,7 +906,7 @@ TRANSLATIONS = {
         "update_btn_ext": "Оновити ({version})",
         "show_overlay": "Показати оверлей",
         "tray_exit": "Вихід",
-        "tray_running_title": "KuzenBot працює у фоні",
+        "tray_running_title": "Null's Smite Assistant працює у фоні",
         "tray_running_msg": "Smite 2 не виявлено — програму згорнуто в системний трей. Натисніть тут, щоб відкрити.",
         "builds_toggle": "СПІЛЬНОТА", "stats_toggle": "СТАТИСТИКА", "tab_general": "ЗАГАЛЬНІ", "tab_keybinds": "КНОПКИ", "tab_visuals": "ВИГЛЯД",
         "build_source": "Джерело", "comm_builds": "Спільнота", "stat_builds": "Статистичні", "last_used": "Останнє",
@@ -1010,7 +1010,7 @@ TRANSLATIONS = {
             "SE O BOT TRAVAR, ELE ESTÁ TÃO CHOCADO QUANTO EU\nCOM SUA ÚLTIMA JOGADA"
         ],
         "eula_rules": [
-            "KUZENBOT NÃO SE RESPONSABILIZA POR QUAISQUER PARTIDAS PERDIDAS",
+            "NULL'S SMITE ASSISTANT NÃO SE RESPONSABILIZA POR QUAISQUER PARTIDAS PERDIDAS",
             "AO INICIAR ESTE APLICATIVO, VOCÊ RENUNCIA AO SEU\nDIREITO DE RECLAMAR NO CHAT APÓS O FIRST BLOOD",
             "ESTE CONTRATO DE LICENÇA PROÍBE ESTRITAMENTE\nROUBAR O RED BUFF DO SEU MID LANER",
             "REQUISITOS DO SISTEMA: ALGUMA RAM, UMA CONEXÃO\nDE INTERNET DECENTE E SUA ALMA",
@@ -1022,7 +1022,7 @@ TRANSLATIONS = {
         "update_btn_ext": "Atualizar ({version})",
         "show_overlay": "Mostrar overlay",
         "tray_exit": "Sair",
-        "tray_running_title": "KuzenBot está em segundo plano",
+        "tray_running_title": "Null's Smite Assistant está em segundo plano",
         "tray_running_msg": "Smite 2 não detectado — minimizado para a bandeja do sistema. Clique aqui para abrir.",
         "builds_toggle": "COMUNIDADE", "stats_toggle": "ESTATÍSTICO", "tab_general": "GERAL", "tab_keybinds": "ATALHOS", "tab_visuals": "VISUAL",
         "build_source": "Fonte", "comm_builds": "Comunidade", "stat_builds": "Estatístico", "last_used": "Último",
@@ -1126,7 +1126,7 @@ TRANSLATIONS = {
             "如果机器人卡住了，那是因为它和我一样\n被你刚才的操作惊呆了"
         ],
         "eula_rules": [
-            "KUZENBOT 对任何输掉的比赛不承担任何责任",
+            "NULL'S SMITE ASSISTANT 对任何输掉的比赛不承担任何责任",
             "启动此应用程序即表示您放弃\n在送出一血后在聊天框中抱怨的权利",
             "本许可协议严格禁止\n偷拿己方中单的红BUFF",
             "系统要求：一些内存，稳定的\n网络连接，以及你的灵魂",
@@ -1138,7 +1138,7 @@ TRANSLATIONS = {
         "update_btn_ext": "更新 ({version})",
         "show_overlay": "显示悬浮窗",
         "tray_exit": "退出",
-        "tray_running_title": "KuzenBot 正在后台运行",
+        "tray_running_title": "Null's Smite Assistant 正在后台运行",
         "tray_running_msg": "未检测到 Smite 2 进程 — 已最小化到系统托盘。点击此处打开。",
         "builds_toggle": "社区", "stats_toggle": "数据统计", "tab_general": "常规", "tab_keybinds": "快捷键", "tab_visuals": "外观",
         "build_source": "出装来源", "comm_builds": "社区出装", "stat_builds": "数据统计出装", "last_used": "最后使用",

@@ -5,7 +5,7 @@ class GodTracker:
     def get_active_new_gods(current_new_gods):
         """Zwraca listę bogów, którzy są 'nowi' (max 7 dni od wykrycia)."""
         appdata = os.environ.get('LOCALAPPDATA', os.path.expanduser('~'))
-        tracker_path = os.path.join(appdata, "KuzenBot", "new_gods_tracker.json")
+        tracker_path = os.path.join(appdata, "NullsSmiteAssistant", "new_gods_tracker.json")
         
         # Wczytaj tracker
         tracker = {}

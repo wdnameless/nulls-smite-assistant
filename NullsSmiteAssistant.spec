@@ -46,7 +46,7 @@ exe = EXE(
     splash,                    # <--- DODANE: Przekazujemy splash
     splash.binaries,           # <--- DODANE: Binarne pliki splasha
     exclude_binaries=True,     # Oddzielamy pliki od pliku .exe (szybsze uruchamianie)
-    name='KuzenBot_App',           # Nazwa pliku startowego
+    name='NullsSmiteAssistant',           # Nazwa pliku startowego
     version='version.txt',
     debug=False,
     bootloader_ignore_signals=False,
@@ -70,5 +70,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='KuzenBot_App',
+    name='NullsSmiteAssistant',
 )

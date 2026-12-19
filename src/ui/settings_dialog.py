@@ -199,7 +199,7 @@ class SettingsDialog(QDialog):
         about_layout.setSpacing(15)
         
         # 2. Nagłówek aplikacji (Wersja i Tytuł)
-        app_title = QLabel("KuzenBot - Smite 2 Overlay")
+        app_title = QLabel("Null's Smite Assistant - Smite 2 Overlay")
         app_title.setStyleSheet("font-size: 18px; font-weight: 900; color: #C5A059;")
         app_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         about_layout.addWidget(app_title)
@@ -740,7 +740,7 @@ class SettingsDialog(QDialog):
         return tab
 
     def _check_updates_clicked(self):
-        """Manual update check against the feed (fork wdnameless/KuzenBot)."""
+        """Manual update check against the feed (fork wdnameless/nulls-smite-assistant)."""
         from PyQt6.QtWidgets import QMessageBox
         from core.update_feed import fetch_latest
         self.btn_check_upd.setEnabled(False)

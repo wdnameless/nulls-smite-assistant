@@ -1,4 +1,4 @@
-"""Update feed for KuzenBot portable builds (fork wdnameless/KuzenBot).
+"""Update feed for Null's Smite Assistant portable builds (fork wdnameless/nulls-smite-assistant).
 
 Three sources, the freshest/highest version wins:
   1. GitHub contents API (Accept: raw) — always fresh (60 req/h unauth limit),
@@ -13,11 +13,11 @@ import urllib.request
 # Order matters on ties (same version in several feeds): the FIRST feed wins.
 # GitHub contents API is uncached, so it goes first; CDNs are fallbacks.
 FEEDS = (
-    "https://api.github.com/repos/wdnameless/KuzenBot/contents/version.json",
-    "https://cdn.jsdelivr.net/gh/wdnameless/KuzenBot@main/version.json",
-    "https://raw.githubusercontent.com/wdnameless/KuzenBot/main/version.json",
+    "https://api.github.com/repos/wdnameless/nulls-smite-assistant/contents/version.json",
+    "https://cdn.jsdelivr.net/gh/wdnameless/nulls-smite-assistant@main/version.json",
+    "https://raw.githubusercontent.com/wdnameless/nulls-smite-assistant/main/version.json",
 )
-USER_AGENT = "KuzenBot-Updater"
+USER_AGENT = "NullsSmiteAssistant-Updater"
 
 
 def version_key(v):

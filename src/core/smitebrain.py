@@ -1,11 +1,11 @@
-"""SmiteBrain API client for KuzenBot.
+"""SmiteBrain API client for Null's Smite Assistant.
 
 Free, key-less read-only SMITE 2 catalogue + ranked Conquest stats:
     https://api.smitebrain.com  (docs: /docs, llms.txt: /llms.txt)
 
 Stats are licensed CC BY 4.0: credit "Stats by smitebrain" with a link to
 https://smitebrain.com . This module only talks HTTP and caches responses on disk
-(ETag revalidation, TTL) inside %LOCALAPPDATA%\\KuzenBot\\smitebrain.
+(ETag revalidation, TTL) inside %LOCALAPPDATA%\\Null's Smite Assistant\\smitebrain.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from urllib.parse import quote, urlencode
 import requests
 
 BASE_URL = "https://api.smitebrain.com"
-USER_AGENT = "KuzenBot/1.2 (+https://github.com/kicpir99/KuzenBot)"
+USER_AGENT = "Null's Smite Assistant/1.2 (+https://github.com/wdnameless/nulls-smite-assistant)"
 DEFAULT_RANK = "master"          # obsidian | master | demigod
 DEFAULT_TTL = 6 * 3600           # stats are recomputed daily; 6 h is plenty
 NAMES_TTL = 24 * 3600
@@ -47,7 +47,7 @@ class SmiteBrainClient:
         self.base_url = base_url.rstrip("/")
         if cache_dir is None:
             appdata = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-            cache_dir = os.path.join(appdata, "KuzenBot", "smitebrain")
+            cache_dir = os.path.join(appdata, "NullsSmiteAssistant", "smitebrain")
         self.cache_dir = cache_dir
         try:
             os.makedirs(self.cache_dir, exist_ok=True)

@@ -1,12 +1,12 @@
-# KuzenBot → Blitz-подобный ассистент для SMITE 2 — план
+# Null's Smite Assistant → Blitz-подобный ассистент для SMITE 2 — план
 
-## 1. Что уже умеет KuzenBot (по исходникам `D:\games\KuzenBot-src`)
+## 1. Что уже умеет Null's Smite Assistant (по исходникам `D:\games\Null's Smite Assistant-src`)
 - PyQt6 оверлей поверх игры (always-on-top, режимы Extended/Mini, Ghost Mode = click-through, горячие клавиши, темы).
 - `src/core/scanner.py` — `GameScanner(QThread)` хвостом читает `%LOCALAPPDATA%\SMITE2Alpha\Saved\Logs\Hemingway.log`:
   - `TransitionToDraftState ... CharacterDraft` → `lobby_joined`;
   - `Bringing World /Game/Maps/...` (не `/Lobbies/`) → `match_started`;
   - `Ally N Skin <god>` → `god_detected` (N = слот союзника, 0..4).
-- Данные билдов: свой бэкенд `https://kuzenbot.duckdns.org/api/v1` (`/builds/{god}`, `/stats/{god}`, `/details`) — скрейп smitesource; иконки с cdn.smitesource.com; `assets/gods_db.json`, `items.json`, `god_aliases.json`.
+- Данные билдов: свой бэкенд `https://nulls-smite-assistant.duckdns.org/api/v1` (`/builds/{god}`, `/stats/{god}`, `/details`) — скрейп smitesource; иконки с cdn.smitesource.com; `assets/gods_db.json`, `items.json`, `god_aliases.json`.
 - `src/main.py`: `SmiteController` — связка scanner → worker'ы → overlay; авто-режим (debounce 1.5 с).
 
 Чего НЕТ: данных о живом матче (голд, предметы, уровень, таймеры, вражеские пики), мета-статистики по богам/матчапам, рекомендаций пика.
@@ -45,15 +45,15 @@
 | Матчап-инфо в бою | Δ winrate моей команды vs врагов по матчапам | `/v1/stats/gods/{god}/matchups` |
 | Post-game разбор | Ограниченно (smitebrain не даёт игроков; RallyHere SDK) | s2rh_pythonsdk |
 
-## 5. Архитектура изменений в KuzenBot
-1. `src/core/smitebrain.py` — клиент (requests, ETag-кэш в `%LOCALAPPDATA%\KuzenBot\smitebrain\`, TTL; names→ids; методы `god_stats`, `picks_against`, `god_matchups`, `recent_builds`, `items`).
+## 5. Архитектура изменений в Null's Smite Assistant
+1. `src/core/smitebrain.py` — клиент (requests, ETag-кэш в `%LOCALAPPDATA%\Null's Smite Assistant\smitebrain\`, TTL; names→ids; методы `god_stats`, `picks_against`, `god_matchups`, `recent_builds`, `items`).
 2. `src/core/draft_state.py` — состояние драфта: allies[5], enemies[5], bans, my_role, стадия; Qt-сигналы.
 3. `src/core/screen_vision.py` — `mss` захват + `opencv` (template match) + OCR (WinRT OCR `winrt-Windows.Media.Ocr` или rapidocr/tesseract):
    - `ocr_gold()`, `ocr_clock()`, `read_inventory()`, `recognize_draft_picks()` (портреты богов из assets/gods/*.png по слотам экрана драфта), `kill_feed()`.
    - Запуск только при `match_started` / в лобби; 1–4 Гц; кропы и координаты — в конфиг (калибровка под 1920×1080, масштаб по DPI).
 4. `src/core/draft_advisor.py` — чистая логика: рекомендация пика (top-N picks_against c учётом minGames), тир-бейджи, «опасные враги», Δ матчапа команды.
 5. UI: новая страница «Draft» в `src/ui/screens/` + виджеты mini-панели (next item, таймеры, тир). Точки в `main.py`: подписки на `scanner.draft_updated`/`vision.live_state`, старт/стоп по `match_started`/`LeavingMap`.
-6. Упаковка: в `KuzenBot.spec` добавить mss, cv2, winrt; тесты для advisor на фикстурах ответов API.
+6. Упаковка: в `NullsSmiteAssistant.spec` добавить mss, cv2, winrt; тесты для advisor на фикстурах ответов API.
 
 ## 6. Фазы
 - **Phase 1** (без CV): smitebrain-клиент + вкладка «Мета» (тир-лист по роли, win/pick rate; после `Ally 0 Skin` — карточка бога; ручной выбор врагов → контр-пики `picks_against`).
@@ -72,7 +72,7 @@
 ## 8. Реализовано (v0.1 помощника, 19.12.2026)
 - `src/core/smitebrain.py` — клиент SmiteBrain API: `/v1/names`, `/v1/items`, `/v1/stats/gods`,
   `/v1/stats/gods/{god}`, `/v1/stats/gods/{god}/matchups`, `/v1/stats/matchups` (picks_against),
-  `/v1/recent-builds/{god}`; ETag-кэш на диске (`%LOCALAPPDATA%\KuzenBot\smitebrain`), TTL 6ч, 429 Retry-After, офлайн-фолбэк на кэш.
+  `/v1/recent-builds/{god}`; ETag-кэш на диске (`%LOCALAPPDATA%\Null's Smite Assistant\smitebrain`), TTL 6ч, 429 Retry-After, офлайн-фолбэк на кэш.
 - `src/core/advisor.py` — Advisor: `pick_recommendations(role, enemies)`, `team_winrates`, `matchups_vs`,
   `item_recommendations(god, role, enemies)` — по билдам против конкретных врагов (порог 15 билдов),
   иначе общие билды бога, иначе `god_detail.core`; рейтинг item по Wilson lower bound (z=1.96).
@@ -92,8 +92,8 @@
 ## 9. План «как Blitz GG» (обновлено 19.12.2026, сборка 1.3.0)
 
 ### Сделано в этой итерации
-- [x] **Портативная сборка 1.3.0** (PyInstaller one-dir, 124 МБ): пересобрана и выложена в `D:\games\KuzenBot`
-      (бэкап старой 1.2.0 — `D:\games\KuzenBot_backup_1_2_0`). Запущена на проверку: окна overlay + панель видны, ошибок в логе нет.
+- [x] **Портативная сборка 1.3.0** (PyInstaller one-dir, 124 МБ): пересобрана и выложена в `D:\games\Null's Smite Assistant`
+      (бэкап старой 1.2.0 — `D:\games\Null's Smite Assistant_backup_1_2_0`). Запущена на проверку: окна overlay + панель видны, ошибок в логе нет.
 - [x] **Фазовый UI панели**: фаза `lobby/draft` — блок Драфт (роль, враги, мой бог, контр-пики, тир-лист);
       фаза `ingame` (сигнал Match State→InProgress) — блоки Предметы, Таймеры, Маршрут леса; драфт-блок скрывается;
       заголовок меняется «Драфт» ↔ «В игре». `match_ended` → снова lobby.
@@ -106,7 +106,7 @@
       («этот билд против Thor — 62%, другой — 48%»); вывод в блок Предметы.
 - [ ] **Starters / relics / curios** (сейчас только core): из recent-builds + god_detail.
 - [ ] **Свой канал обновлений по кнопке**: приложение уже умеет проверять version.json и качать установщик.
-      Нужен доступ к репозиторию-фиду (форк/репо `wdnameless/KuzenBot` в его gh); затем переключить URL на свой фид
+      Нужен доступ к репозиторию-фиду (форк/репо `wdnameless/nulls-smite-assistant` в его gh); затем переключить URL на свой фид
       и научить updater принимать onedir-zip (сейчас ждёт installer .exe). Требует github-доступа/решения.
 - [ ] **Тир-лист отдельным экраном** (не только строкой в драфт-блоке): таблица роль×ранг, фильтр пикрейта.
 - [ ] **OCR-голод (опция)**: «следующий предмет» по текущему золоту; тумблер выключен по умолчанию.
@@ -124,7 +124,7 @@
 - [x] **Starters / relics / curios**: `Advisor.loadout(god, role)` из god_detail (`starters/relics/curios`, сортировка по useRate) с фолбэком из recent-builds. Вывод: «Стартер: … · Реликвии: … · Курио: …».
 - [x] **Тир-лист отдельным экраном**: `TierListDialog` (кнопка «Тир-лист» в драфт-блоке) — таблица Тир/Бог/Винрейт/Пикрейт/Игры, выбор роль×ранг (master/obsidian/demigod), сортировка по winRate, ≥50 игр, tiers S..D по квантилям.
 - [x] **Хоткей-попап «Предметы»**: `Alt+I` (action `assistant_advice` в hotkeys.py, main.py, вкладка «Клавиши» настроек) — QMenu у курсора: предметы, стартер/реликвии/курио, билды, «Обновить», «Тир-лист…».
-- [x] **Свой канал обновлений по кнопке**: форк `wdnameless/KuzenBot`, `version.json` в main (1.3.1) + релиз `v1.3.1` с `KuzenBot_v1_3_1_win64.zip` (61 МБ). UpdateCheckerWorker смотрит в raw форка; UpdateDownloaderWorker умеет .zip; `_on_update_downloaded` → `_apply_zip_update`: распаковка в temp → detached cmd ждёт выхода процесса → robocopy /E /IS /IT → запуск нового exe.
+- [x] **Свой канал обновлений по кнопке**: форк `wdnameless/nulls-smite-assistant`, `version.json` в main (1.3.1) + релиз `v1.3.1` с `Null's Smite Assistant_v1_3_1_win64.zip` (61 МБ). UpdateCheckerWorker смотрит в raw форка; UpdateDownloaderWorker умеет .zip; `_on_update_downloaded` → `_apply_zip_update`: распаковка в temp → detached cmd ждёт выхода процесса → robocopy /E /IS /IT → запуск нового exe.
 - [ ] OCR-голод (опция) — остаётся.
 - [ ] (идея) ручной «Проверить обновления» в настройках.
 

@@ -1,4 +1,4 @@
-"""Blitz.gg-style automatic overlays for KuzenBot (SmiteBrain assistant).
+"""Blitz.gg-style automatic overlays for Null's Smite Assistant (SmiteBrain assistant).
 
 Instead of one bulky panel, the assistant is a set of small independent overlays
 that appear automatically, depending on what is on screen:

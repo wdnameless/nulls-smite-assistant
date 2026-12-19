@@ -1,4 +1,4 @@
-name: Zbuduj KuzenBot (PyInstaller + Inno Setup)
+name: Zbuduj Null's Smite Assistant (PyInstaller + Inno Setup)
 
 # Ta sekcja mówi, że chcemy uruchamiać budowanie RĘCZNIE na kliknięcie
 on:
@@ -29,17 +29,17 @@ jobs:
 
       # 4. Kompilacja do pliku .exe
       - name: Zbuduj plik .exe przez PyInstaller
-        run: pyinstaller --clean KuzenBot.spec
+        run: pyinstaller --clean NullsSmiteAssistant.spec
 
       # 5. Zbudowanie instalatora przez Inno Setup
       # Serwery GitHub Windows mają wbudowany kompilator ISCC
       - name: Zbuduj instalator (Inno Setup)
-        run: iscc kuzenbot_installer.iss
+        run: iscc nulls_smite_assistant_installer.iss
 
       # 6. Udostępnienie gotowego pliku do pobrania
       # Zakładam, że Twój Inno Setup wypluwa plik do folderu "Output"
       - name: Prześlij gotowy instalator
         uses: actions/upload-artifact@v4
         with:
-          name: KuzenBot-Instalator
+          name: NullsSmiteAssistant-Installer
           path: Output/

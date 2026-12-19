@@ -6,7 +6,7 @@ from core.resources import resource_path
 class ImageManager:
     def __init__(self):
         appdata = os.environ.get('LOCALAPPDATA', os.path.expanduser('~'))
-        self.gods_dir = os.path.join(appdata, "KuzenBot", "gods")
+        self.gods_dir = os.path.join(appdata, "NullsSmiteAssistant", "gods")
         os.makedirs(self.gods_dir, exist_ok=True)
         
         # Mapa unikalnych nazw w CDN SmiteSource dla niespójnych bogów

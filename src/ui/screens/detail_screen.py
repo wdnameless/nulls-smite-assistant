@@ -420,7 +420,7 @@ class DetailScreen(QWidget):
                 fname = os.path.basename((local_path or img_rel).replace("\\", "/"))
                 cand1 = os.path.join("assets", "abilities", fname)
                 appdata_dir = os.environ.get("LOCALAPPDATA", os.path.expanduser("~"))
-                cache_ab_dir = os.path.join(appdata_dir, "KuzenBot", "cache", "abilities")
+                cache_ab_dir = os.path.join(appdata_dir, "NullsSmiteAssistant", "cache", "abilities")
                 cand2 = os.path.join(cache_ab_dir, fname)
                 if os.path.exists(cand1):
                     resolved_path = cand1

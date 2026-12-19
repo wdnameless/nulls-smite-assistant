@@ -1,8 +1,8 @@
 # UTF-8
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 4, 4, 0),
-    prodvers=(1, 4, 4, 0),
+    filevers=(1, 5, 0, 0),
+    prodvers=(1, 5, 0, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -15,15 +15,15 @@ VSVersionInfo(
       [
       StringTable(
         '040904B0',
-        [StringStruct('CompanyName', 'kicpir99'),
-        StringStruct('FileDescription', 'KuzenBot - Smite 2 Overlay'),
-        StringStruct('FileVersion', '1.2.0.0'),
-        StringStruct('InternalName', 'KuzenBot'),
-        StringStruct('LegalCopyright', 'Copyright (c) 2026 kicpir99'),
-        StringStruct('OriginalFilename', 'KuzenBot_App.exe'),
-        StringStruct('ProductName', 'KuzenBot'),
-        StringStruct('ProductVersion', '1.2.0.0')])
-      ]), 
+        [StringStruct("CompanyName", "nulls"),
+        StringStruct("FileDescription", "Null's Smite Assistant - SMITE 2 Overlay"),
+        StringStruct("FileVersion", "1.5.0.0"),
+        StringStruct("InternalName", "NullsSmiteAssistant"),
+        StringStruct("LegalCopyright", "Copyright (c) 2026 nulls"),
+        StringStruct("OriginalFilename", "NullsSmiteAssistant.exe"),
+        StringStruct("ProductName", "Null's Smite Assistant"),
+        StringStruct("ProductVersion", "1.5.0.0")])
+      ]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])
   ]
 )

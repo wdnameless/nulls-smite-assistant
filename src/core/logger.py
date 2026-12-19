@@ -5,10 +5,10 @@ import platform
 from logging.handlers import RotatingFileHandler
 
 appdata = os.environ.get('LOCALAPPDATA', os.path.expanduser('~'))
-log_dir = os.path.join(appdata, "KuzenBot", "logs")
+log_dir = os.path.join(appdata, "NullsSmiteAssistant", "logs")
 os.makedirs(log_dir, exist_ok=True)
 
-logger = logging.getLogger("KuzenBot")
+logger = logging.getLogger("NullsSmiteAssistant")
 logger.setLevel(logging.DEBUG)
 
 if logger.hasHandlers():
@@ -19,7 +19,7 @@ file_formatter = logging.Formatter(
 )
 
 # --- ZMIANA ŚCIEŻKI DO PLIKU ---
-log_file_path = os.path.join(log_dir, "KuzenBot.log")
+log_file_path = os.path.join(log_dir, "NullsSmiteAssistant.log")
 file_handler = RotatingFileHandler(
     log_file_path, 
     maxBytes=5*1024*1024, 
@@ -70,7 +70,7 @@ def setup_logging():
     # Nagłówek systemowy
     logger.info("==================================================")
     # --- ZMIANA W POWITANIU ---
-    logger.info("KuzenBot - Rozpoczęcie działania aplikacji")
+    logger.info("Null's Smite Assistant - Rozpoczęcie działania aplikacji")
     logger.info(f"System: {platform.system()} {platform.release()} ({platform.version()})")
     logger.info(f"Architektura: {platform.machine()}")
     logger.info(f"Python: {sys.version}")

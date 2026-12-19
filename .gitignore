@@ -10,6 +10,8 @@ env/
 # ==============================
 build/
 dist/
+# Portable build dropped into the project for handoff/app use
+app/
 *.pyc
 __pycache__/
 
@@ -22,8 +24,8 @@ Output/
 *.exe
 
 # (Wyjątek) Gwarantujemy, że pliki konfiguracyjne NIE zostaną zignorowane
-!KuzenBot.spec
-!kuzenbot_installer.iss
+!NullsSmiteAssistant.spec
+!nulls_smite_assistant_installer.iss
 
 # ==============================
 # LOGI I PLIKI TYMCZASOWE

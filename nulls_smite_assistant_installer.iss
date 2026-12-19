@@ -1,14 +1,14 @@
 [Setup]
 ; --- Podstawowe informacje ---
-AppName=KuzenBot App
+AppName=Null's Smite Assistant App
 AppVersion=1.2.0
 AppPublisher=kicpir99
-DefaultDirName={autopf}\KuzenBot
-DefaultGroupName=KuzenBot
+DefaultDirName={autopf}\Null's Smite Assistant
+DefaultGroupName=Null's Smite Assistant
 
 ; --- Ustawienia pliku wyjściowego ---
 OutputDir=Output
-OutputBaseFilename=KuzenBot_Setup_v1_2_0
+OutputBaseFilename=NullsSmiteAssistant_Setup_v1_2_0
 Compression=lzma
 SolidCompression=yes
 SetupIconFile=assets\logo.ico
@@ -39,14 +39,14 @@ Name: "zh"; MessagesFile: "compiler:Default.isl"; InfoBeforeFile: "info_zh.rtf";
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: checkablealone
 
 [Files]
-Source: "dist\KuzenBot_App\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\NullsSmiteAssistant\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\KuzenBot"; Filename: "{app}\KuzenBot_App.exe"
-Name: "{autodesktop}\KuzenBot"; Filename: "{app}\KuzenBot_App.exe"; Tasks: desktopicon
+Name: "{group}\Null's Smite Assistant"; Filename: "{app}\NullsSmiteAssistant.exe"
+Name: "{autodesktop}\Null's Smite Assistant"; Filename: "{app}\NullsSmiteAssistant.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\KuzenBot_App.exe"; Description: "{cm:LaunchProgram,KuzenBot}"; Flags: nowait postinstall shellexec
+Filename: "{app}\NullsSmiteAssistant.exe"; Description: "{cm:LaunchProgram,Null's Smite Assistant}"; Flags: nowait postinstall shellexec
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}"
@@ -57,6 +57,6 @@ var
   ErrorCode: Integer;
 begin
   // Wymuszone zamknięcie starej aplikacji w tle przed startem instalatora
-  ShellExec('open', 'taskkill.exe', '/F /IM KuzenBot_App.exe', '', SW_HIDE, ewWaitUntilTerminated, ErrorCode);
+  ShellExec('open', 'taskkill.exe', '/F /IM NullsSmiteAssistant.exe', '', SW_HIDE, ewWaitUntilTerminated, ErrorCode);
   Result := True;
 end;

@@ -107,7 +107,7 @@ class SmiteOverlay(QMainWindow):
 
     # ================================================================ WINDOW
     def _setup_window(self):
-        self.setWindowTitle("KuzenBot")
+        self.setWindowTitle("Null's Smite Assistant")
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowStaysOnTopHint
@@ -1303,7 +1303,7 @@ class SmiteOverlay(QMainWindow):
             if os.path.exists(logo_path):
                 self.update_logo()
             else:
-                self.god_label.setText("KuzenBot")
+                self.god_label.setText("Null's Smite Assistant")
             self.patch_badge.hide()
             return
             
@@ -1341,7 +1341,7 @@ class SmiteOverlay(QMainWindow):
             if os.path.exists(logo_path):
                 self.update_logo()
             else:
-                self.god_label.setText("KuzenBot")
+                self.god_label.setText("Null's Smite Assistant")
             self.patch_badge.hide()
             return  # Przerywamy działanie funkcji
 
@@ -1379,14 +1379,14 @@ class SmiteOverlay(QMainWindow):
             return local_path
             
         appdata = os.environ.get('LOCALAPPDATA', os.path.expanduser('~'))
-        cached_path = os.path.join(appdata, "KuzenBot", "cache", "items", safe)
+        cached_path = os.path.join(appdata, "NullsSmiteAssistant", "cache", "items", safe)
         
         return cached_path 
 
     def _ensure_item_icon(self, item_name, size):
         """Downloads item icon from CDN to AppData cache if not found."""
         appdata = os.environ.get('LOCALAPPDATA', os.path.expanduser('~'))
-        cache_dir = os.path.join(appdata, "KuzenBot", "cache", "items")
+        cache_dir = os.path.join(appdata, "NullsSmiteAssistant", "cache", "items")
         os.makedirs(cache_dir, exist_ok=True)
 
         safe = re.sub(r'[^a-z0-9]', '_', item_name.strip().lower()).strip('_') + ".png"

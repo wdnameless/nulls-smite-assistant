@@ -1,142 +1,59 @@
+# Null's Smite Assistant
 
-<div align="center">
-  
-  <img src="docs/logo.png" alt="KuzenBot Logo" width="120">
+Лёгкий оверлей-ассистент для **SMITE 2** (бывший KuzenBot, полностью переименован и перенесён в новый проект).
+Данные берутся из лога игры (`Hemingway.log`), официальной статистики SmiteBrain и локального расписания таймеров — без OCR, vision и чтения памяти игры.
 
-  # KuzenBot
+## Что внутри
+- `src/` — исходники (Python 3.12, PyQt6): `core/` (сканер лога, SmiteBrain-клиент, advisor, QoL-таймеры, фид обновлений), `ui/` (оверлеи, панель ассистента, настройки, трей).
+- `assets/` — `gods_db.json`, `god_aliases.json`, `qol_timers.json`, иконки/логотип.
+- `tests/` — pytest-набор (44 теста: qol, advisor, update_feed, scanner-хвост лога, оверлеи offscreen, настройки).
+- `docs/blitz-like-roadmap.ru.md` — журнал итераций и фич «как Blitz».
+- `app/` — собранное портативное приложение (`NullsSmiteAssistant.exe` + `_internal/`), в git не входит.
+- `NullsSmiteAssistant.spec`, `version.txt`, `nulls_smite_assistant_installer.iss` — сборка PyInstaller / Inno Setup.
+- `.github/workflows/build.yml` — ручная сборка в GitHub Actions.
 
-  **Stop Alt-Tabbing. Builds right on your screen..**
-  
-  <p align="center">
-    <a href="#-english-version">🇬🇧 English</a> • <a href="#-wersja-polska">🇵🇱 Polski</a>
-  </p>
+## Запуск
+```
+app\NullsSmiteAssistant.exe
+```
+Данные/конфиг: `%LOCALAPPDATA%\NullsSmiteAssistant\` (`config.json`, `logs\NullsSmiteAssistant.log`).
+После запуска ассистент сам синхронизирует фазу по логу игры (idle / draft / ingame), подхватывает драфт, составы команд и таймеры.
 
-  <p align="center">
-    <img src="https://img.shields.io/badge/Status-Active-success.svg" alt="Status">
-    <img src="https://img.shields.io/badge/Game-Smite_2-orange" alt="Smite 2">
-    <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License">
-    <img src="https://img.shields.io/github/v/release/kicpir99/KuzenBot?color=purple" alt="Latest Release">
-  </p>
+## Горячие клавиши (по умолчанию)
+- `Alt+S` — показать/скрыть основное окно; `Alt+L` — закрепить/разблокировать
+- `Alt+I` — попап-совет (контр-пики / предметы / тир-лист); `Alt+G` — менеджер оверлеев
+- `Alt+N` — вкл/выкл оверлей таймеров на миникарте
+- `Alt+J` — лагеря: отметить зачистку → респавн на миникарте
+- `Alt+Right/Left` — следующий/предыдущий билд; `Alt+D` — поиск; `Alt+A` — авто-поиск; `Alt+Q` — источник
 
-  <h3>
-    <a href="https://kicpir99.github.io/KuzenBot/">🌐 Visit official website (Download)</a>
-  </h3>
+## Синхронизация с игрой
+`GameScanner` читает хвост `%LOCALAPPDATA%\SMITE2Alpha\Saved\Logs\Hemingway.log`:
+- `Match State Changed … to InProgress / LeavingMap` — старт/конец матча, часы матча;
+- `TransitionToDraftState … [Setup] → [CharacterDraft]` — фаза драфта;
+- `Ally N Skin <Бог>` — пики союзников / мой бог;
+- `LogHWBanPickDraft: … <Бог> locked. Local Team: N, Task Team: M` — составы команд (Task Team == Local → свои, иначе враги): враги подставляются в контр-пики автоматически;
+- `/Game/Maps/<Conquest|Joust|Arena|…>/`, `MatchLobby_Lights_<режим>` — режим;
+- `Bringing World /Game/Maps/…` — загрузка карты (fallback синхронизации часов).
 
-  <i>A lightweight, undetectable overlay for Smite 2 players that delivers the best builds straight to your screen without minimizing the game.</i>
+Чего в логе нет (поэтому вручную/эвристикой): зачистка лагерей (есть ручные таймеры `Alt+J`), роль (select в настройках; в Joust роли отключены), Joust-статистика (SmiteBrain — только ranked Conquest, цифры помечаются как Conquest-прокси).
 
-</div>
+Статистика: SmiteBrain API (`https://api.smitebrain.com/v1`, ETag-кэш в `%LOCALAPPDATA%\NullsSmiteAssistant\smitebrain`, TTL 6 ч).
+Бэкенд билдов: внешний сервер `API_BASE_URL` в `src/main.py` (переопределяется env `NULLS_BUILDS_API_URL`). Это единственная оставшаяся внешняя ссылка со старым именем (домен апстрима).
 
----
+## Тесты
+```
+D:\TMP\kbbuild\Scripts\python.exe -m pytest tests -q     # 44 passed
+```
+(нужен `QT_QPA_PLATFORM=offscreen` — conftest выставляет сам)
 
-## 🇬🇧 English Version
+## Сборка
+```
+python -m PyInstaller --noconfirm --clean NullsSmiteAssistant.spec
+```
+Результат: `dist/NullsSmiteAssistant/NullsSmiteAssistant.exe` + `_internal/`; распаковать в `app/` и заархивировать как `NullsSmiteAssistant_vX_Y_Z_win64.zip` для GitHub Release. Фид обновлений (`src/core/update_feed.py`) читает `version.json` из `wdnameless/nulls-smite-assistant`.
 
-**KuzenBot** is an advanced, lightweight overlay for Smite 2 players that delivers the best community builds and meta statistics right to your screen, without the need to minimize the game (Alt-Tab).
+## Обновления
+Кнопка «Проверить обновления» в настройках: читает `version.json` (GitHub API → jsDelivr → raw), скачивает zip и заменяет `app/` через robocopy.
 
-> ⚠️ **IMPORTANT:** For the overlay to render correctly on top of the game, Smite 2 **must** be running in **Borderless Window** or **Windowed** mode. Exclusive Fullscreen mode will block the overlay from appearing.
-
-<div align="center">
-  <h3>🛡️ 100% Safe. Zero game files modification.</h3>
-  <p>KuzenBot is an external Windows overlay. It does not inject code into the game memory (Zero Memory Injection) and does not modify any files, making it completely safe to use with Anti-Cheat systems.</p>
-</div>
-
-### ✨ Main Features & In-Game Preview
-
-| Feature | Preview |
-| :--- | :---: |
-| **✨ Flexible Mode (Extended & Mini)**<br>In base? Open Extended to view full item stats. In combat? Switch to Mini – a small tile that doesn't block vision. | <img width="348" height="196" alt="mini" src="https://github.com/user-attachments/assets/6dd565de-8345-4298-b434-b79b497c1bfe" /> |
-| **🤖 Intelligence (AUTO Mode)**<br>The app automatically detects the god you pick in the lobby and instantly loads the dedicated build. | <img width="512" height="588" alt="auto" src="docs/lobby.gif" /> |
-| **🔒 Ghost Mode (Click-Through)**<br>One hotkey locks the overlay – making it transparent to mouse clicks. No more accidental panel clicks instead of casting abilities. | <img width="512" height="288" alt="lock" src="https://github.com/user-attachments/assets/8c13d8de-8cf8-4270-aef5-82a5dc7b09cd" /> |
-| **📊 Data Flexibility on the Fly**<br>Seamlessly switch between raw item statistics and the most popular community builds. | <img width="371" height="209" alt="commstats" src="https://github.com/user-attachments/assets/2c666e0c-12e8-4d1c-9aaf-afcb620d71c7" /> |
-| **👻 Invisible Interface**<br>Adjust the background opacity down to zero, leaving only clean item icons on the screen. | <img width="367" height="206" alt="opacity" src="https://github.com/user-attachments/assets/5867bb18-5593-43cc-992f-622e653d6c96" /> |
-| **⚙️ Deep Customization**<br>Full control over the UI: precise settings, global hotkeys, and 8 built-in color themes. | <img width="348" height="434" alt="options" src="https://github.com/user-attachments/assets/badfa8c1-9f8e-42b7-a99d-7c6a8f0bb8e2" /> |
-| **🚀 Silent Auto-Updater**<br>After every game patch, the app automatically checks GitHub in the background, downloads updates, and offers a 1-click install. | <img width="575" height="303" alt="update" src="docs/auto-updater.png" /> |
-
-### 🛠️ Tech Stack
-
-* **Language:** Python 3.10+
-* **GUI:** PyQt6 (with advanced `QPropertyAnimation` animations)
-* **Architecture:** Custom HTTP threading system (`QThread`) with local Caching for instant data loading.
-* **Game Integration:** Real-time log analysis.
-
-### 🚀 Getting Started (For Developers)
-
-If you want to run the project from the source:
-
-1. Clone the repository:
-   ```bash
-   git clone [https://github.com/kicpir99/KuzenBot.git](https://github.com/kicpir99/KuzenBot.git)
-   cd KuzenBot
-
----
-
-<div align="center">
-  
-  <img src="docs/logo.png" alt="KuzenBot Logo" width="120">
-
-  # KuzenBot
-
-  **Koniec z alt+tabem. Build masz przed oczami.**
-  
-  <p align="center">
-    <a href="#-english-version">🇬🇧 English</a> • <a href="#-wersja-polska">🇵🇱 Polski</a>
-  </p>
-
-  <p align="center">
-    <img src="https://img.shields.io/badge/Status-Active-success.svg" alt="Status">
-    <img src="https://img.shields.io/badge/Game-Smite_2-orange" alt="Smite 2">
-    <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License">
-    <img src="https://img.shields.io/github/v/release/kicpir99/KuzenBot?color=purple" alt="Latest Release">
-  </p>
-
-  <h3>
-    <a href="https://kicpir99.github.io/KuzenBot/">🌐 Odwiedź oficjalną stronę (Pobierz)</a>
-  </h3>
-
-  <i>Lekka, niewykrywalna nakładka (overlay) dla graczy Smite 2, która dostarcza najlepsze buildy prosto na Twój ekran, bez minimalizowania gry.</i>
-
-</div>
-
----
-## 🇵🇱 Wersja Polska
-
-**KuzenBot** to zaawansowana, lekka nakładka dla graczy Smite 2, która wyświetla najlepsze buildy społeczności i metastatystyki bezpośrednio na ekranie, bez konieczności minimalizowania gry (Alt-Tab).
-
-> ⚠️ **WAŻNE:** Aby nakładka poprawnie wyświetlała się na wierzchu gry, Smite 2 **musi** działać w trybie **Okna bez Ramki** lub **Okna**. Wyłączny tryb pełnoekranowy zablokuje wyświetlanie nakładki.
-
-<div align="center">
-  <h3>🛡️ W 100% bezpieczne. Zero modyfikacji plików gry.</h3>
-  <p>KuzenBot to zewnętrzna nakładka systemu Windows. Nie wstrzykuje kodu do pamięci gry (Zero Memory Injection) i nie modyfikuje żadnych plików, dzięki czemu jest całkowicie bezpieczna do użytku z systemami Anti-Cheat.</p>
-</div>
-
----
-
-## ✨ Główne Funkcje (Features)
-
-KuzenBot został zaprojektowany z myślą o minimalizmie i wydajności. Poniżej przedstawiamy, co potrafi:
-
-| Funkcja | Podgląd w grze |
-| :--- | :---: |
-| **✨ Tryb Elastyczny (Extended & Mini)**<br>W bazie rozłóż pełne statystyki itemów. W walce przełącz się na tryb Mini – mały kafelek, który nie zasłania nic ważnego. | <img width="348" height="196" alt="mini" src="https://github.com/user-attachments/assets/6dd565de-8345-4298-b434-b79b497c1bfe" /> |
-| **🤖 Inteligencja (AUTO Mode)**<br>Program automatycznie rozpoznaje wybranego przez Ciebie boga w lobby i natychmiast ładuje dedykowany build. | <img width="512" height="588" alt="auto" src="docs/lobby.gif" /> |
-| **🔒 Ghost Mode (Click-Through)**<br>Jeden skrót zablokuje nakładkę – staje się przezroczysta dla myszki. Koniec z przypadkowym kliknięciem w panel zamiast rzucenia umiejętności. | <img width="512" height="288" alt="lock" src="https://github.com/user-attachments/assets/8c13d8de-8cf8-4270-aef5-82a5dc7b09cd" /> |
-| **📊 Elastyczność Danych w Locie**<br>Przełączaj się płynnie między statystykami przedmiotów a najpopularniejszymi kompozycjami społeczności. | <img width="371" height="209" alt="commstats" src="https://github.com/user-attachments/assets/2c666e0c-12e8-4d1c-9aaf-afcb620d71c7" /> |
-| **👻 Niewidzialny Interfejs**<br>Dostosuj suwak przezroczystości tła do zera, aby na ekranie wyświetlały się tylko czyste ikony przedmiotów. | <img width="367" height="206" alt="opacity" src="https://github.com/user-attachments/assets/5867bb18-5593-43cc-992f-622e653d6c96" /> |
-| **⚙️ Głęboka Personalizacja**<br>Pełna kontrola nad interfejsem: precyzyjne ustawienia, globalne hotkeye oraz 8 wbudowanych motywów kolorystycznych (Themes). | <img width="348" height="434" alt="options" src="https://github.com/user-attachments/assets/badfa8c1-9f8e-42b7-a99d-7c6a8f0bb8e2" /> |
-| **🚀 Cichy Auto-Updater**<br>Po każdym patchu gry aplikacja automatycznie, w tle sprawdzi GitHub, pobierze aktualizacje i zaoferuje instalację jednym kliknięciem. | <img width="575" height="303" alt="update" src="docs/auto-updater.png" /> |
-
----
-
-## 🛠️ Informacje dla Programistów (Tech Stack)
-
-Aplikacja została zbudowana na otwartym kodzie źródłowym, co gwarantuje pełną transparentność:
-
-* **Język:** Python 3.10+
-* **Interfejs Graficzny:** PyQt6 (z płynnymi animacjami `QPropertyAnimation`)
-* **Architektura:** Własny system wątków HTTP (`QThread`) z lokalnym Cache dla natychmiastowego ładowania statystyk.
-
-### 🚀 Jak uruchomić ze źródeł (Local Setup)
-
-1. Sklonuj repozytorium:
-```bash
-   git clone [https://github.com/kicpir99/KuzenBot.git](https://github.com/kicpir99/KuzenBot.git)
-   cd KuzenBot
+## Что осталось на будущее
+См. `docs/blitz-like-roadmap.ru.md` (последние пункты): точные координаты миникарты калибруются мышкой; Joust-тайминги/статистика; иконки/тултипы предметов; loading screen scouting; skill order; CI-сборка релизов; ручное управление картой и пр.
