@@ -701,9 +701,80 @@ class SettingsDialog(QDialog):
             cb.toggled.connect(lambda v, k=key: self._config.__setitem__(k, bool(v)))
             gl.addWidget(cb)
             self._assistant_boxes[key] = cb
+
+        rank_row = QHBoxLayout()
+        rank_lbl = QLabel("Ранг статистики SmiteBrain:")
+        rank_lbl.setStyleSheet("color:#94a3b8; font-size:10px;")
+        rank_row.addWidget(rank_lbl)
+        self.cmb_assistant_rank = QComboBox()
+        self.cmb_assistant_rank.addItems(["master", "obsidian", "demigod"])
+        _cur_rank = self._config.get("assistant_rank", "master")
+        if _cur_rank not in ("master", "obsidian", "demigod"):
+            _cur_rank = "master"
+        self.cmb_assistant_rank.setCurrentText(_cur_rank)
+        self.cmb_assistant_rank.currentTextChanged.connect(
+            lambda v: self._config.__setitem__("assistant_rank", v))
+        rank_row.addWidget(self.cmb_assistant_rank)
+        rank_row.addStretch(1)
+        gl.addLayout(rank_row)
+
+        upd_row = QHBoxLayout()
+        self.lbl_app_ver = QLabel(f"Версия: {self._app_version}")
+        self.lbl_app_ver.setStyleSheet("color:#94a3b8; font-size:10px;")
+        upd_row.addWidget(self.lbl_app_ver)
+        upd_row.addStretch(1)
+        self.btn_check_upd = QPushButton("Проверить обновления")
+        self.btn_check_upd.clicked.connect(self._check_updates_clicked)
+        upd_row.addWidget(self.btn_check_upd)
+        gl.addLayout(upd_row)
+
         layout.addWidget(group)
         layout.addStretch(1)
         return tab
+
+    def _check_updates_clicked(self):
+        """Manual update check against the feed (fork wdnameless/KuzenBot)."""
+        import urllib.request
+        from PyQt6.QtWidgets import QMessageBox
+        url = "https://raw.githubusercontent.com/wdnameless/KuzenBot/main/version.json"
+        self.btn_check_upd.setEnabled(False)
+        self.btn_check_upd.setText("Проверка...")
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        QApplication.processEvents()
+        latest, dl, err = None, "", None
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "KuzenBot-Updater"})
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            latest = str(data.get("version", "0.0.0"))
+            dl = data.get("url", "")
+        except Exception as e:
+            err = str(e)
+        QApplication.restoreOverrideCursor()
+        self.btn_check_upd.setEnabled(True)
+        self.btn_check_upd.setText("Проверить обновления")
+        if err:
+            QMessageBox.warning(self, "Обновление", f"Не удалось проверить обновления:\n{err}")
+            return
+
+        def _key(v):
+            try:
+                return tuple(int(x) for x in str(v).split(".")[:4])
+            except Exception:
+                return (0,)
+
+        if _key(latest) > _key(self._app_version):
+            ans = QMessageBox.question(
+                self, "Доступно обновление",
+                f"Доступна версия {latest} (у вас {self._app_version}).\n\nСкачать и установить сейчас?")
+            if ans == QMessageBox.StandardButton.Yes:
+                cb = getattr(self, "on_install_update", None)
+                if cb:
+                    cb(latest, dl)
+                    self.accept()
+        else:
+            QMessageBox.information(self, "Обновление",
+                                    f"У вас последняя версия ({self._app_version}).\nВ канале: {latest}.")
 
     # ── Visuals tab ──────────────────────────────────────────────
     def _build_visuals_tab(self):

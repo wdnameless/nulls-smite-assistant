@@ -20,7 +20,7 @@ from core.translations import Translator, _t
 from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 
-CURRENT_VERSION = "1.3.1"
+CURRENT_VERSION = "1.3.2"
 API_BASE_URL = "https://kuzenbot.duckdns.org/api/v1"
 
 STATE_LOADING = "loading"
@@ -530,6 +530,7 @@ class SmiteController(QObject):
     def _open_settings(self):
         """Open the SettingsDialog."""
         dialog = SettingsDialog(self._config, self.overlay, app_version=CURRENT_VERSION)
+        dialog.on_install_update = self._install_update_from_settings
         overlay_geo = self.overlay.geometry()
         dx = (overlay_geo.width() - 480) // 2
         dy = (overlay_geo.height() - 400) // 2
@@ -558,6 +559,8 @@ class SmiteController(QObject):
         
         always_top = config.get("always_on_top", True)
         self.overlay.set_always_on_top(always_top)
+        if getattr(self, "advisor", None) is not None:
+            self.advisor.rank = config.get("assistant_rank", "master") or "master"
         if getattr(self, "assistant", None) is not None:
             self.assistant.apply_config(config)
             if not config.get("assistant_enabled", True):
@@ -1417,6 +1420,15 @@ class SmiteController(QObject):
             )
         else:
             self.overlay.auto_wait_screen.show_waiting()
+
+    def _install_update_from_settings(self, version, url):
+        """Called by the settings dialog 'Check for updates' button."""
+        try:
+            self.overlay.show_update_button(version, url)
+            self.start_auto_update()
+        except Exception as e:
+            logger.warning(f"[Updater] manual update start failed: {e}")
+
 
     def start_auto_update(self):
         """Triggered by the UI update button. Starts downloading the new version."""
