@@ -20,7 +20,7 @@ from core.translations import Translator, _t
 from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 
-CURRENT_VERSION = "1.3.6"
+CURRENT_VERSION = "1.4.0"
 API_BASE_URL = "https://kuzenbot.duckdns.org/api/v1"
 
 STATE_LOADING = "loading"
@@ -379,14 +379,14 @@ class SmiteController(QObject):
         try:
             from core.advisor import Advisor
             from core.qol import QoL
-            from ui.assistant_panel import AssistantPanel
+            from ui.assistant_panel import AssistantOverlays
             self.advisor = Advisor(rank=self._config.get("assistant_rank", "master"))
-            self.assistant = AssistantPanel(
+            self.assistant = AssistantOverlays(
                 self._config, self.advisor,
                 QoL(resource_path("assets", "qol_timers.json")),
                 on_change=self._save_config,
+                anchor_provider=lambda: self.overlay.geometry(),
             )
-            self.assistant.hide()
         except Exception as _e:
             logger.warning(f"[Assistant] init failed: {_e}")
             self.assistant = None
@@ -474,6 +474,7 @@ class SmiteController(QObject):
         self.hotkey_listener.trigger_auto_search.connect(self.on_auto_mode_selected)
         self.hotkey_listener.toggle_size_mode.connect(self.overlay.toggle_mode)
         self.hotkey_listener.assistant_advice.connect(self._show_items_advice)
+        self.hotkey_listener.overlay_manager.connect(self._toggle_overlay_manager)
         self._rebuild_shortcuts(self._config)
         self.app.aboutToQuit.connect(self._on_app_quit)
 
@@ -557,10 +558,6 @@ class SmiteController(QObject):
             self.advisor.rank = config.get("assistant_rank", "master") or "master"
         if getattr(self, "assistant", None) is not None:
             self.assistant.apply_config(config)
-            if not config.get("assistant_enabled", True):
-                self.assistant.hide()
-            elif getattr(self.process_monitor, "_is_running", False) and not self.assistant.isVisible():
-                self._show_assistant()
         if getattr(self, "_assistant_action", None) is not None:
             try:
                 self._assistant_action.blockSignals(True)
@@ -607,7 +604,7 @@ class SmiteController(QObject):
         expected_actions = [
             "show_hide", "lock_unlock", "next_build", 
             "prev_build", "quick_search", "toggle_source",
-            "quick_auto_search", "toggle_size", "assistant_advice"
+            "quick_auto_search", "toggle_size", "assistant_advice", "overlay_manager"
         ]
         
         # Sprawdzamy czy w configu brakuje jakichś wartości i dodajemy domyślne
@@ -635,6 +632,7 @@ class SmiteController(QObject):
             "toggle_size": "Alt+M",
             "toggle_source": "Alt+Q",
             "assistant_advice": "Alt+I",
+            "overlay_manager": "Alt+Shift",
         }
         return defaults.get(action, "")
 
@@ -657,10 +655,12 @@ class SmiteController(QObject):
         self._tray_menu = tray_menu
         show_action = tray_menu.addAction(_t("show_overlay") if _t("show_overlay") else "Show Overlay")
         show_action.triggered.connect(self._show_from_tray)
-        self._assistant_action = tray_menu.addAction("Помощник: таймеры/предметы")
+        self._assistant_action = tray_menu.addAction("Оверлеи помощника (вкл/выкл)")
         self._assistant_action.setCheckable(True)
         self._assistant_action.setChecked(bool(self._config.get("assistant_enabled", True)))
         self._assistant_action.toggled.connect(self._on_tray_assistant_toggled)
+        tier_action = tray_menu.addAction("Тир-лист (SmiteBrain)…")
+        tier_action.triggered.connect(self._open_tier_dialog_tray)
         exit_action = tray_menu.addAction(_t("tray_exit") if _t("tray_exit") else "Exit")
         exit_action.triggered.connect(self._exit_app)
 
@@ -681,17 +681,14 @@ class SmiteController(QObject):
             self._show_from_tray()
 
     def _on_tray_assistant_toggled(self, checked):
-        """Tray switch: show/hide the assistant (timers/items) panel; persisted in config."""
+        """Tray switch: master on/off for the assistant overlays (persisted in config)."""
         self._config["assistant_enabled"] = bool(checked)
         self._save_config()
         if self.assistant is None:
             return
         self.assistant.apply_config(self._config)
-        if checked:
-            if getattr(self.process_monitor, "_is_running", False):
-                self._show_assistant()
-        else:
-            self.assistant.hide()
+        if checked and getattr(self.process_monitor, "_is_running", False):
+            self.assistant.set_game_active(True)
 
     def _exit_app(self):
         self._on_app_quit()
@@ -811,7 +808,7 @@ class SmiteController(QObject):
         """Handles lobby entry event."""
         if self.assistant is not None:
             self.assistant.clear_draft()
-            self.assistant.set_phase("lobby")
+            self.assistant.set_phase("draft")
         if self._config.get("auto_mini_on_match", False):
             if getattr(self.overlay, '_is_locked', False):
                 self.overlay.toggle_click_through()
@@ -828,6 +825,20 @@ class SmiteController(QObject):
             self.overlay.auto_wait_screen.show_lobby_waiting()
             self.overlay.navigate_to("auto_wait")
 
+    def _toggle_overlay_manager(self):
+        if self.assistant is not None and self._config.get("assistant_enabled", True):
+            try:
+                self.assistant.toggle_manager()
+            except Exception as e:
+                logger.warning(f"[Assistant] overlay manager error: {e}")
+
+    def _open_tier_dialog_tray(self):
+        if self.assistant is not None:
+            try:
+                self.assistant.open_tier_dialog()
+            except Exception as e:
+                logger.warning(f"[Assistant] tier dialog error: {e}")
+
     def _show_items_advice(self):
         """Hotkey: popup menu with item advice for the current god (SmiteBrain)."""
         if self.assistant is None:
@@ -841,6 +852,8 @@ class SmiteController(QObject):
 
     def on_match_started(self):
         """Handles match map loaded event."""
+        if self.assistant is not None:
+            self.assistant.set_phase("idle")   # loading screen; InProgress will switch to ingame
         if self._config.get("auto_mini_on_match", False):
             print("🎮 Automat: Wykryto start meczu -> Przełączam w tryb Mini + Lock!")
             if self.overlay.is_expanded:
@@ -1173,7 +1186,6 @@ class SmiteController(QObject):
             self.overlay.show()
             self.overlay.raise_()
             self.overlay.activateWindow()
-            self._show_assistant()
 
     def _load_config(self) -> dict:
         import json
@@ -1390,29 +1402,19 @@ class SmiteController(QObject):
         self._show_assistant()
 
     def _show_assistant(self):
-        if self.assistant is None or not self._config.get("assistant_enabled", True):
+        """Tell the overlays controller the game is active (it shows per-phase overlays)."""
+        if self.assistant is None:
             return
-        if not self.assistant.isVisible():
-            try:
-                geo = self.overlay.geometry()
-                x = geo.right() + 10
-                screen = QGuiApplication.primaryScreen().availableGeometry()
-                if x + 380 > screen.right():
-                    x = max(screen.left(), geo.left() - 380)
-                self.assistant.move(max(screen.left(), x), geo.top())
-            except Exception:
-                pass
-            self.assistant.show()
-            self.assistant.raise_()
-            self.assistant.refresh_draft()
+        if getattr(self.process_monitor, "_is_running", False):
+            self.assistant.set_game_active(True)
 
     def on_game_stopped(self):
         """Called when the Smite 2 process has exited."""
         print("🛑 [ProcessMonitor] Brak procesu gry. Ukrywam aplikację do zasobnika.")
         if self.overlay.isVisible():
             self.overlay.hide()
-        if self.assistant is not None and self.assistant.isVisible():
-            self.assistant.hide()
+        if self.assistant is not None:
+            self.assistant.set_game_active(False)
             
         # Niezależnie od tego czy overlay był widoczny, wymuszamy pokazanie ikony w trayu
         if not self.tray_icon.isVisible():

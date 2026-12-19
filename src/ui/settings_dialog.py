@@ -472,6 +472,7 @@ class SettingsDialog(QDialog):
             ("toggle_size", _t("key_toggle_size")),
             ("toggle_source", _t("key_toggle")),
             ("assistant_advice", "Предметы — попап (SmiteBrain)"),
+            ("overlay_manager", "Менеджер оверлеев (Alt+Shift)"),
         ]
         for action_key, action_label in actions:
             row = QWidget()
@@ -561,6 +562,7 @@ class SettingsDialog(QDialog):
             "toggle_size": "Alt+M",
             "toggle_source": "Alt+Q",
             "assistant_advice": "Alt+I",
+            "overlay_manager": "Alt+Shift",
         }
         return defaults.get(action, "")
 

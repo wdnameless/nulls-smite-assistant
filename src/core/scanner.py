@@ -15,7 +15,7 @@ class GameScanner(QThread):
     lobby_joined = pyqtSignal()
     match_started = pyqtSignal()
     ally_picked = pyqtSignal(int, str)     # (slot 0..4, english god name)
-    match_clock_started = pyqtSignal()     # Match State Changed -> InProgress
+    match_clock_started = pyqtSignal(float)  # epoch (s) of the log line 'Match State Changed ... to InProgress'
     match_ended = pyqtSignal()             # Match State Changed -> LeavingMap
     game_mode_changed = pyqtSignal(str)    # 'Conquest' | 'Joust' | 'Arena' | ...
 
@@ -35,6 +35,20 @@ class GameScanner(QThread):
             if mode:
                 found = mode
         return found
+
+    @staticmethod
+    def _line_epoch(line):
+        """Epoch seconds from a UE log line prefix '[2026.12.19-04.43.53:020][685]...'."""
+        m = re.match(r"\[(\d{4})\.(\d{2})\.(\d{2})-(\d{2})\.(\d{2})\.(\d{2}):(\d{3})\]", line or "")
+        if m:
+            try:
+                from datetime import datetime
+                dt = datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)),
+                              int(m.group(4)), int(m.group(5)), int(m.group(6)), int(m.group(7)) * 1000)
+                return time.mktime(dt.timetuple()) + dt.microsecond / 1e6
+            except Exception:
+                pass
+        return time.time()
 
     def __init__(self):
         super().__init__()
@@ -197,7 +211,16 @@ class GameScanner(QThread):
                 _pre_mode = self._detect_mode_in_text(_pre_text)
                 if _pre_mode:
                     self.current_mode = _pre_mode
-                for h_line in _pre_text.splitlines():
+                _last_state_line = None
+                _last_state_idx = -1
+                _last_draft_idx = -1
+                for _idx, h_line in enumerate(_pre_text.splitlines()):
+                    if "Match State Changed" in h_line and "LogGameMode" in h_line:
+                        _last_state_line = h_line
+                        _last_state_idx = _idx
+                    if ("TransitionToDraftState" in h_line and "CharacterDraft" in h_line
+                            and "Setup" in h_line):
+                        _last_draft_idx = _idx
                     if "Ally 0 Skin" in h_line:
                         match = re.search(r"Ally 0 Skin (.+?)$", h_line)
                         if match and match.group(1).strip():
@@ -209,6 +232,15 @@ class GameScanner(QThread):
                     self.god_detected.emit(last_found_god)
                 if getattr(self, "current_mode", None):
                     self.game_mode_changed.emit(self.current_mode)
+                _initial_in_progress = None
+                if _last_state_line and "to InProgress" in _last_state_line:
+                    _initial_in_progress = self._line_epoch(_last_state_line)
+                if _initial_in_progress is not None:
+                    logger.info("[Scanner] Wykryto aktywny mecz (InProgress) — synchronizuję zegar z logu.")
+                    self.match_clock_started.emit(_initial_in_progress)
+                elif _last_draft_idx != -1 and _last_draft_idx > _last_state_idx:
+                    logger.info("[Scanner] Wykryto aktywny draft — synchronizuję fazę.")
+                    self.lobby_joined.emit()
                 
                 # Zabezpieczenie fizycznego rozmiaru pliku
                 f.seek(0, os.SEEK_END)
@@ -249,7 +281,7 @@ class GameScanner(QThread):
 
                     if "Match State Changed" in line:
                         if "to InProgress" in line:
-                            self.match_clock_started.emit()
+                            self.match_clock_started.emit(self._line_epoch(line))
                         elif "to LeavingMap" in line or "to WaitingPostMatch" in line:
                             self.match_ended.emit()
 
