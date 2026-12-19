@@ -20,7 +20,7 @@ from core.translations import Translator, _t
 from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 
-CURRENT_VERSION = "1.3.4"
+CURRENT_VERSION = "1.3.5"
 API_BASE_URL = "https://kuzenbot.duckdns.org/api/v1"
 
 STATE_LOADING = "loading"
@@ -385,6 +385,7 @@ class SmiteController(QObject):
                 self._config, self.advisor,
                 QoL(resource_path("assets", "qol_timers.json")),
                 on_change=self._save_config,
+                on_hide=self._on_assistant_hide_requested,
             )
             self.assistant.hide()
         except Exception as _e:
@@ -559,8 +560,15 @@ class SmiteController(QObject):
             self.assistant.apply_config(config)
             if not config.get("assistant_enabled", True):
                 self.assistant.hide()
-            elif self.overlay.isVisible() and not self.assistant.isVisible():
+            elif getattr(self.process_monitor, "_is_running", False) and not self.assistant.isVisible():
                 self._show_assistant()
+        if getattr(self, "_assistant_action", None) is not None:
+            try:
+                self._assistant_action.blockSignals(True)
+                self._assistant_action.setChecked(bool(config.get("assistant_enabled", True)))
+                self._assistant_action.blockSignals(False)
+            except Exception:
+                pass
 
         monitor_id = config.get("monitor_id", 0)
         if monitor_id != self._current_monitor_id:
@@ -647,8 +655,13 @@ class SmiteController(QObject):
         self.tray_icon.setToolTip("KuzenBot")
 
         tray_menu = QMenu()
+        self._tray_menu = tray_menu
         show_action = tray_menu.addAction(_t("show_overlay") if _t("show_overlay") else "Show Overlay")
         show_action.triggered.connect(self._show_from_tray)
+        self._assistant_action = tray_menu.addAction("Помощник: таймеры/предметы")
+        self._assistant_action.setCheckable(True)
+        self._assistant_action.setChecked(bool(self._config.get("assistant_enabled", True)))
+        self._assistant_action.toggled.connect(self._on_tray_assistant_toggled)
         exit_action = tray_menu.addAction(_t("tray_exit") if _t("tray_exit") else "Exit")
         exit_action.triggered.connect(self._exit_app)
 
@@ -667,6 +680,31 @@ class SmiteController(QObject):
     def _on_tray_activated(self, reason):
         if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
             self._show_from_tray()
+
+    def _on_assistant_hide_requested(self):
+        """User clicked '–' on the panel: switch it off in config (re-enable in tray/settings)."""
+        self._config["assistant_enabled"] = False
+        self._save_config()
+        if getattr(self, "_assistant_action", None) is not None:
+            try:
+                self._assistant_action.blockSignals(True)
+                self._assistant_action.setChecked(False)
+                self._assistant_action.blockSignals(False)
+            except Exception:
+                pass
+
+    def _on_tray_assistant_toggled(self, checked):
+        """Tray switch: show/hide the assistant (timers/items) panel; persisted in config."""
+        self._config["assistant_enabled"] = bool(checked)
+        self._save_config()
+        if self.assistant is None:
+            return
+        self.assistant.apply_config(self._config)
+        if checked:
+            if getattr(self.process_monitor, "_is_running", False):
+                self._show_assistant()
+        else:
+            self.assistant.hide()
 
     def _exit_app(self):
         self._on_app_quit()
@@ -1138,9 +1176,8 @@ class SmiteController(QObject):
 
     def toggle_visibility(self):
         if self.overlay.isVisible():
+            # Tylko główny overlay — panel Pomocnika (timery) zostaje widoczny
             self.overlay.hide()
-            if self.assistant is not None and self.assistant.isVisible():
-                self.assistant.hide()
             if not self.tray_icon.isVisible():
                 self.tray_icon.show()
         else:

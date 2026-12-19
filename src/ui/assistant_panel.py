@@ -163,12 +163,13 @@ class TierListDialog(QDialog):
 
 
 class AssistantPanel(QWidget):
-    def __init__(self, config, advisor, qol=None, on_change=None, parent=None):
+    def __init__(self, config, advisor, qol=None, on_change=None, parent=None, on_hide=None):
         super().__init__(parent)
         self._config = config
         self.advisor = advisor
         self.qol = qol or QoL()
         self._on_change = on_change
+        self._on_hide = on_hide
         self._drag_pos = None
         self._clock_t0 = None
         self._allies = {}         # slot -> god name
@@ -199,7 +200,7 @@ class AssistantPanel(QWidget):
         head.addWidget(title)
         head.addStretch(1)
         self.btn_hide = QPushButton("–"); self.btn_hide.setObjectName("mini"); self.btn_hide.setFixedWidth(24)
-        self.btn_hide.clicked.connect(self.hide)
+        self.btn_hide.clicked.connect(self._hide_clicked)
         head.addWidget(self.btn_hide)
         root.addLayout(head)
 
@@ -281,6 +282,15 @@ class AssistantPanel(QWidget):
         self.apply_config(config)
         self.load_state_from_config()
         self._refresh_static_texts()
+
+    def _hide_clicked(self):
+        """'–' button: disable the panel (persisted) and tell the controller."""
+        self.hide()
+        if self._on_hide:
+            try:
+                self._on_hide()
+            except Exception:
+                pass
 
     # ------------------------------------------------------------- config
 
