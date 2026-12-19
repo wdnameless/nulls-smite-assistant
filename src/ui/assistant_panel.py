@@ -284,13 +284,8 @@ class AssistantPanel(QWidget):
         self._refresh_static_texts()
 
     def _hide_clicked(self):
-        """'–' button: disable the panel (persisted) and tell the controller."""
+        """'–' button: hide the panel for now (back via tray icon / next game start)."""
         self.hide()
-        if self._on_hide:
-            try:
-                self._on_hide()
-            except Exception:
-                pass
 
     # ------------------------------------------------------------- config
 

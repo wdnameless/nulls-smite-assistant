@@ -20,7 +20,7 @@ from core.translations import Translator, _t
 from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 
-CURRENT_VERSION = "1.3.5"
+CURRENT_VERSION = "1.3.6"
 API_BASE_URL = "https://kuzenbot.duckdns.org/api/v1"
 
 STATE_LOADING = "loading"
@@ -385,7 +385,6 @@ class SmiteController(QObject):
                 self._config, self.advisor,
                 QoL(resource_path("assets", "qol_timers.json")),
                 on_change=self._save_config,
-                on_hide=self._on_assistant_hide_requested,
             )
             self.assistant.hide()
         except Exception as _e:
@@ -680,18 +679,6 @@ class SmiteController(QObject):
     def _on_tray_activated(self, reason):
         if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
             self._show_from_tray()
-
-    def _on_assistant_hide_requested(self):
-        """User clicked '–' on the panel: switch it off in config (re-enable in tray/settings)."""
-        self._config["assistant_enabled"] = False
-        self._save_config()
-        if getattr(self, "_assistant_action", None) is not None:
-            try:
-                self._assistant_action.blockSignals(True)
-                self._assistant_action.setChecked(False)
-                self._assistant_action.blockSignals(False)
-            except Exception:
-                pass
 
     def _on_tray_assistant_toggled(self, checked):
         """Tray switch: show/hide the assistant (timers/items) panel; persisted in config."""
