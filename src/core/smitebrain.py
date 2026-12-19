@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import threading
 import time
 from urllib.parse import quote, urlencode
@@ -146,17 +147,21 @@ class SmiteBrainClient:
                 return self._names
         body = self._get("/v1/names", ttl=NAMES_TTL, refresh=refresh)
         rows = body.get("data") or []
-        by_id, by_name, by_slug = {}, {}, {}
+        by_id, by_name, by_slug, by_key = {}, {}, {}, {}
         for row in rows:
             if not isinstance(row, dict) or "id" not in row:
                 continue
             by_id[row["id"]] = row
-            if row.get("name"):
-                by_name[_norm(row["name"])] = row
-            if row.get("slug"):
-                by_slug[_norm(row["slug"])] = row
+            for field, table in (("name", by_name), ("slug", by_slug)):
+                val = row.get(field)
+                if val:
+                    table[_norm(val)] = row
+                    key = re.sub(r"[^a-z0-9]", "", str(val).lower())
+                    if key:
+                        by_key.setdefault(key, row)
         with self._lock:
-            self._names = {"rows": rows, "by_id": by_id, "by_name": by_name, "by_slug": by_slug}
+            self._names = {"rows": rows, "by_id": by_id, "by_name": by_name,
+                           "by_slug": by_slug, "by_key": by_key}
             return self._names
 
     def name(self, ident):
@@ -178,6 +183,8 @@ class SmiteBrainClient:
         names = self.names()
         key = _norm(value)
         row = names["by_name"].get(key) or names["by_slug"].get(key)
+        if not row:
+            row = (names.get("by_key") or {}).get(re.sub(r"[^a-z0-9]", "", key))
         return row["id"] if row else value
 
     def items(self, refresh=False):

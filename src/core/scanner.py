@@ -17,6 +17,24 @@ class GameScanner(QThread):
     ally_picked = pyqtSignal(int, str)     # (slot 0..4, english god name)
     match_clock_started = pyqtSignal()     # Match State Changed -> InProgress
     match_ended = pyqtSignal()             # Match State Changed -> LeavingMap
+    game_mode_changed = pyqtSignal(str)    # 'Conquest' | 'Joust' | 'Arena' | ...
+
+    _MODE_BY_MAP = {"joust": "Joust", "conquest": "Conquest", "arena": "Arena",
+                    "assault": "Assault", "duel": "Duel"}
+
+    @classmethod
+    def _detect_mode_in_text(cls, text):
+        """Last game mode mentioned in a log chunk (map path or lobby lights)."""
+        found = None
+        for m in re.finditer(r"/Game/Maps/([A-Za-z0-9]+)/", text):
+            mode = cls._MODE_BY_MAP.get(m.group(1).lower())
+            if mode:
+                found = mode
+        for m in re.finditer(r"MatchLobby_Lights_([A-Za-z]+)", text):
+            mode = cls._MODE_BY_MAP.get(m.group(1).lower())
+            if mode:
+                found = mode
+        return found
 
     def __init__(self):
         super().__init__()
@@ -31,6 +49,7 @@ class GameScanner(QThread):
         self.current_god = None
         self.last_emitted_god = None
         self.last_internal_model = None
+        self.current_mode = None
 
     def _load_aliases(self):
         """Ładuje słownik aliasów językowych z pliku JSON."""
@@ -174,7 +193,11 @@ class GameScanner(QThread):
                 f.seek(pos - min(2000000, pos))
                 
                 last_found_god = None
-                for h_line in f.readlines():
+                _pre_text = f.read()
+                _pre_mode = self._detect_mode_in_text(_pre_text)
+                if _pre_mode:
+                    self.current_mode = _pre_mode
+                for h_line in _pre_text.splitlines():
                     if "Ally 0 Skin" in h_line:
                         match = re.search(r"Ally 0 Skin (.+?)$", h_line)
                         if match and match.group(1).strip():
@@ -184,6 +207,8 @@ class GameScanner(QThread):
                 if last_found_god:
                     self.last_emitted_god = last_found_god
                     self.god_detected.emit(last_found_god)
+                if getattr(self, "current_mode", None):
+                    self.game_mode_changed.emit(self.current_mode)
                 
                 # Zabezpieczenie fizycznego rozmiaru pliku
                 f.seek(0, os.SEEK_END)
@@ -216,6 +241,12 @@ class GameScanner(QThread):
                         logger.info("[Scanner] Wykryto załadowanie mapy meczowej (Start meczu).")
                         self.match_started.emit()
                     
+                    if "/Game/Maps/" in line or "MatchLobby_Lights_" in line:
+                        _md = self._detect_mode_in_text(line)
+                        if _md and _md != getattr(self, "current_mode", None):
+                            self.current_mode = _md
+                            self.game_mode_changed.emit(_md)
+
                     if "Match State Changed" in line:
                         if "to InProgress" in line:
                             self.match_clock_started.emit()

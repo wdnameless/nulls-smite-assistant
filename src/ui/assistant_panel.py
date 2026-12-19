@@ -12,7 +12,7 @@ from __future__ import annotations
 import threading
 
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QObject, QPoint
-from PyQt6.QtGui import QCursor
+from PyQt6.QtGui import QCursor, QPainter, QColor, QPen, QPainterPath
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QFrame, QListWidget, QListWidgetItem, QLineEdit,
                              QDialog, QDialogButtonBox, QAbstractItemView, QSizePolicy,
@@ -24,18 +24,17 @@ from core.qol import QoL, fmt_countdown, fmt_clock
 ROLES = ["jungle", "solo", "mid", "carry", "support"]
 
 PANEL_QSS = """
-QWidget#assistantRoot { background: rgba(13, 17, 23, 235); border: 1px solid rgba(197,160,89,0.55); border-radius: 10px; }
-QLabel { color: #e5e7eb; font-size: 11px; }
-QLabel#title { color: #C5A059; font-size: 13px; font-weight: 800; }
-QLabel#section { color: #C5A059; font-size: 10px; font-weight: 800; letter-spacing: 1px; }
-QLabel#dim { color: #94a3b8; }
-QPushButton { background: rgba(197,160,89,0.16); color: #e5e7eb; border: 1px solid rgba(197,160,89,0.35);
-              border-radius: 6px; padding: 2px 8px; font-size: 11px; }
-QPushButton:hover { background: rgba(197,160,89,0.32); }
+QWidget#assistantRoot { background: transparent; }
+QLabel { color: #f1f5f9; font-size: 12px; }
+QLabel#title { color: #E3B96A; font-size: 15px; font-weight: 800; }
+QLabel#section { color: #E3B96A; font-size: 10px; font-weight: 800; letter-spacing: 1px; }
+QLabel#dim { color: #a9b6cc; }
+QPushButton { background: rgba(197,160,89,0.20); color: #ffffff; border: 1px solid rgba(197,160,89,0.55);
+              border-radius: 6px; padding: 3px 9px; font-size: 12px; }
+QPushButton:hover { background: rgba(197,160,89,0.38); }
 QPushButton#mini { padding: 1px 6px; font-family: Consolas; }
-QFrame#sec { background: rgba(255,255,255,0.04); border-radius: 6px; }
+QFrame#sec { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.10); border-radius: 6px; }
 """
-
 
 class _Async(QObject):
     """Run fn() in a daemon thread, deliver result to the GUI thread."""
@@ -184,7 +183,10 @@ class AssistantPanel(QWidget):
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setStyleSheet(PANEL_QSS)
-        self.setFixedWidth(360)
+        self.setFixedWidth(400)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.mode = "Conquest"
+        self.no_roles = False
 
         root = QVBoxLayout(self)
         root.setContentsMargins(10, 8, 10, 8)
@@ -218,6 +220,9 @@ class AssistantPanel(QWidget):
         db.addLayout(r1)
         self.lbl_mygod = QLabel("Мой бог: —")
         db.addWidget(self.lbl_mygod)
+        self.lbl_mode_note = QLabel(""); self.lbl_mode_note.setObjectName("dim")
+        self.lbl_mode_note.setWordWrap(True)
+        db.addWidget(self.lbl_mode_note)
         self.lbl_allies = QLabel("Союзники: —"); self.lbl_allies.setObjectName("dim")
         db.addWidget(self.lbl_allies)
         self.lbl_picks = QLabel("Против врагов брать: —"); self.lbl_picks.setWordWrap(True)
@@ -292,7 +297,8 @@ class AssistantPanel(QWidget):
         self.timers_box.setVisible(bool(cfg.get("assistant_wave", True)) and in_game)
         self.jungle_box.setVisible(bool(cfg.get("assistant_jungle", True)) and in_game)
         if hasattr(self, "_title"):
-            self._title.setText("SmiteBrain · В игре" if in_game else "SmiteBrain · Драфт")
+            _mode = getattr(self, "mode", "Conquest")
+            self._title.setText(f"SmiteBrain · {_mode} · " + ("В игре" if in_game else "Драфт"))
 
     def set_phase(self, phase):
         """'lobby' (draft/menus) → драфт-интерфейс; 'ingame' → предметы/таймеры/маршрут."""
@@ -305,6 +311,22 @@ class AssistantPanel(QWidget):
             self.refresh_draft()
         else:
             self._tick_timers()
+
+    def set_mode(self, mode):
+        """Game mode from the log (Conquest / Joust / Arena / ...)."""
+        mode = str(mode or "Conquest")
+        if mode == getattr(self, "mode", None):
+            return
+        self.mode = mode
+        self.no_roles = mode not in ("Conquest", "")
+        self._apply_visibility()
+        self._refresh_static_texts()
+        self.refresh_draft()
+        self.refresh_items()
+
+    def effective_role(self):
+        """Role used for stats; None (all roles) in modes without roles (Joust etc.)."""
+        return None if getattr(self, "no_roles", False) else self.role
 
     def _save(self):
         if self._on_change:
@@ -356,10 +378,20 @@ class AssistantPanel(QWidget):
     # ------------------------------------------------------------- refresh
 
     def _refresh_static_texts(self):
-        self.lbl_role.setText(f"РОЛЬ: {self.role.upper()}")
+        if getattr(self, "no_roles", False):
+            self.lbl_role.setText(f"РЕЖИМ: {self.mode.upper()} · БЕЗ РОЛЕЙ")
+            self.lbl_role.setToolTip("В этом режиме нет ролей — статистика без фильтра роли")
+        else:
+            self.lbl_role.setText(f"РОЛЬ: {self.role.upper()}")
+            self.lbl_role.setToolTip("Клик — сменить роль")
         self.lbl_mygod.setText(f"Мой бог: {self.my_god or '—'}")
         en = ", ".join(self.enemies) if self.enemies else "—"
         self.btn_enemies.setText(f"Враги: {en}")
+        if hasattr(self, "lbl_mode_note"):
+            note = f"Режим: {self.mode}"
+            if getattr(self, "no_roles", False):
+                note += " · статистика: ranked Conquest (Joust-данных в API нет)"
+            self.lbl_mode_note.setText(note)
         self._refresh_allies()
 
     def _refresh_allies(self):
@@ -369,6 +401,8 @@ class AssistantPanel(QWidget):
         self.lbl_allies.setText("Союзники: " + ", ".join(f"{self._allies[k]} ({k})" for k in sorted(self._allies)) if names else "Союзники: —")
 
     def _cycle_role(self):
+        if getattr(self, "no_roles", False):
+            return
         i = (ROLES.index(self.role) + 1) % len(ROLES) if self.role in ROLES else 0
         self.role = ROLES[i]
         self._config["assistant_role"] = self.role
@@ -393,25 +427,27 @@ class AssistantPanel(QWidget):
 
     # ---- draft (async)
     def refresh_draft(self):
-        if not self.advisor or not self.enemies: return
-        role, enemies = self.role, list(self.enemies)
-
-        my_god = self.my_god
+        if not self.advisor:
+            return
+        role, enemies, my_god = self.effective_role(), list(self.enemies), self.my_god
 
         def job():
-            picks = self.advisor.pick_recommendations(role, enemies, limit=3)
-            tw = self.advisor.team_winrates(list(self._allies.values())) if self._allies else []
-            mv = self.advisor.matchups_vs(my_god, enemies) if my_god else []
             tiers = self.advisor.tier_list(role=role, limit=80)
+            picks = self.advisor.pick_recommendations(role, enemies, limit=3) if (enemies and role) else []
+            tw = self.advisor.team_winrates(list(self._allies.values())) if self._allies else []
+            mv = self.advisor.matchups_vs(my_god, enemies) if (my_god and enemies) else []
             return {"picks": picks, "allies": tw, "my_matchups": mv, "tiers": tiers}
 
         w = _Async("draft", job); w.finished.connect(self._on_draft); self._async_jobs.append(w); w.start()
 
     def _on_draft(self, kind, res):
-        if not res: return
+        if not res:
+            return
         tiers = res.get("tiers") or []
+        picks = res.get("picks") or []
+        role_word = "все роли" if getattr(self, "no_roles", False) else self.role.upper()
         if tiers:
-            self.lbl_tier.setText("Тир-лист " + self.role.upper() + ": " +
+            self.lbl_tier.setText("Тир-лист (" + role_word + "): " +
                                   " · ".join(f"{t['name']} {t['tier']} {t['win_rate']*100:.1f}%"
                                              for t in tiers[:4] if t.get("win_rate") is not None))
             if self.my_god:
@@ -420,12 +456,20 @@ class AssistantPanel(QWidget):
                 if mine:
                     self.lbl_mygod.setText(f"Мой бог: {self.my_god} — тир {mine['tier']}, "
                                            f"{mine['win_rate']*100:.1f}% ({mine['games']}и)")
-        parts = []
-        for p in res.get("picks") or []:
-            d = p.get("delta")
-            ds = ("%+.1f%%" % (d * 100)) if isinstance(d, (int, float)) else ""
-            parts.append(f"{p['name']} — {p['win_rate']*100:.1f}% ({p['games']}и {ds})")
-        self.lbl_picks.setText("Против врагов брать: " + (" · ".join(parts) if parts else "нет данных"))
+        if picks:
+            parts = []
+            for p in picks:
+                d = p.get("delta")
+                ds = ("%+.1f%%" % (d * 100)) if isinstance(d, (int, float)) else ""
+                parts.append(f"{p['name']} — {p['win_rate']*100:.1f}% ({p['games']}и {ds})")
+            self.lbl_picks.setText("Против врагов брать: " + " · ".join(parts))
+        elif tiers:
+            top = [t for t in tiers[:3] if t.get("win_rate") is not None]
+            self.lbl_picks.setText("Совет по пику: " +
+                                   " · ".join(f"{t['name']} {t['win_rate']*100:.1f}% ({t['tier']})"
+                                              for t in top))
+        else:
+            self.lbl_picks.setText("Совет по пику: нет данных")
         mm = []
         for m in res.get("my_matchups") or []:
             if isinstance(m.get("delta"), (int, float)):
@@ -436,7 +480,7 @@ class AssistantPanel(QWidget):
     def refresh_items(self):
         if not self.my_god:
             self.lbl_items.setText("— (выбери своего бога или дождись пика в драфте)"); return
-        god, role, enemies = self.my_god, self.role, list(self.enemies)
+        god, role, enemies = self.my_god, self.effective_role(), list(self.enemies)
         self.lbl_items.setText("Загрузка...")
 
         def job():
@@ -564,7 +608,8 @@ class AssistantPanel(QWidget):
             act.setEnabled(False)
             return act
 
-        add("h", f"— {self.my_god} ({self.role}) · враги: {', '.join(self.enemies) if self.enemies else '—'} —")
+        _rw = "все роли" if getattr(self, "no_roles", False) else self.role
+        add("h", f"— {self.my_god} ({_rw}) · {self.mode} · враги: {', '.join(self.enemies) if self.enemies else '—'} —")
         rows = ir.get("items") or []
         if rows:
             for r in rows:
@@ -589,6 +634,18 @@ class AssistantPanel(QWidget):
         menu.addAction("Обновить").triggered.connect(self.refresh_items)
         menu.addAction("Тир-лист…").triggered.connect(self._open_tiers)
         menu.exec(QCursor.pos())
+
+    def paintEvent(self, event):
+        """Opaque rounded dark card painted by hand (WA_TranslucentBackground needs it)."""
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        path = QPainterPath()
+        r = self.rect()
+        path.addRoundedRect(r.x() + 0.5, r.y() + 0.5, r.width() - 1.0, r.height() - 1.0, 10.0, 10.0)
+        p.fillPath(path, QColor(10, 14, 20, 250))
+        p.setPen(QPen(QColor(197, 160, 89, 220), 1.4))
+        p.drawPath(path)
+        p.end()
 
     # ------------------------------------------------------------- window
 
