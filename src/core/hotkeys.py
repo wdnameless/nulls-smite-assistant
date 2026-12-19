@@ -15,6 +15,7 @@ class HotkeyListener(QThread):
     assistant_advice = pyqtSignal()
     overlay_manager = pyqtSignal()
     minimap_toggle = pyqtSignal()
+    camp_menu = pyqtSignal()
 
     def __init__(self):
         super().__init__()
@@ -34,6 +35,7 @@ class HotkeyListener(QThread):
             "assistant_advice": self.assistant_advice,
             "overlay_manager": self.overlay_manager,
             "minimap_toggle": self.minimap_toggle,
+            "camp_menu": self.camp_menu,
         }
 
     def update_hotkeys(self, new_keybinds):

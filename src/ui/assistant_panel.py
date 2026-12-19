@@ -279,7 +279,9 @@ class MinimapOverlay(QWidget):
         self.calibrating = False
         self._drag = None
         self._resizing = False
+        self._drag_id = None
         self._orig_rect = None
+        self._edit_points = {}
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
                             | Qt.WindowType.Tool | Qt.WindowType.WindowTransparentForInput)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -289,20 +291,33 @@ class MinimapOverlay(QWidget):
 
     def _apply_rect_from_config(self):
         r = self.ctx._config.get("minimap_rect")
+        scr = QGuiApplication.primaryScreen().availableGeometry()
+        saved_size = self.ctx._config.get("minimap_screen")
         if isinstance(r, (list, tuple)) and len(r) == 4:
             try:
-                x, y, w, h = (int(v) for v in r)
-                self.setGeometry(x, y, max(80, w), max(80, h))
+                x, y, w, h = (float(v) for v in r)
+                # rescale if resolution changed since calibration
+                if (isinstance(saved_size, (list, tuple)) and len(saved_size) == 2
+                        and saved_size[0] and saved_size[1]):
+                    kx = scr.width() / float(saved_size[0])
+                    ky = scr.height() / float(saved_size[1])
+                    if abs(kx - 1.0) > 0.01 or abs(ky - 1.0) > 0.01:
+                        x, w = x * kx, w * kx
+                        y, h = y * ky, h * ky
+                w, h = max(80, int(w)), max(80, int(h))
+                x = int(max(scr.left(), min(x, scr.right() - w)))
+                y = int(max(scr.top(), min(y, scr.bottom() - h)))
+                self.setGeometry(x, y, w, h)
                 return
             except Exception:
                 pass
-        scr = QGuiApplication.primaryScreen().availableGeometry()
         w = min(300, max(160, int(scr.width() * 0.16)))
         h = int(w * 0.92)
         self.setGeometry(scr.right() - w - 12, scr.top() + 80, w, h)
 
     def start_calibration(self):
         self._orig_rect = self.geometry()
+        self._edit_points = {}
         self.calibrating = True
         self.setWindowFlag(Qt.WindowType.WindowTransparentForInput, False)
         self.show()
@@ -315,9 +330,18 @@ class MinimapOverlay(QWidget):
         if not self.calibrating:
             return
         self.calibrating = False
+        self._drag_id = None
         if save:
             g = self.geometry()
-            self.ctx._config["minimap_rect"] = [g.x(), g.y(), g.width(), g.height()]
+            scr = QGuiApplication.primaryScreen().availableGeometry()
+            cfg = self.ctx._config
+            cfg["minimap_rect"] = [g.x(), g.y(), g.width(), g.height()]
+            cfg["minimap_screen"] = [scr.width(), scr.height()]
+            if self._edit_points:
+                pts = dict(cfg.get("minimap_points") or {})
+                for k, v in self._edit_points.items():
+                    pts[k] = [round(float(v[0]), 4), round(float(v[1]), 4)]
+                cfg["minimap_points"] = pts
             self.ctx._save()
         elif self._orig_rect is not None:
             self.setGeometry(self._orig_rect)
@@ -325,6 +349,13 @@ class MinimapOverlay(QWidget):
         self.show()
         self.update()
         self.ctx._apply_visibility()
+
+    def _points(self):
+        """Current marker points (config overrides + unsaved edits while calibrating)."""
+        pts = dict(self.ctx._config.get("minimap_points") or {})
+        if self.calibrating:
+            pts.update(self._edit_points)
+        return pts
 
     # ------------------------------------------------------------- painting
 
@@ -336,11 +367,28 @@ class MinimapOverlay(QWidget):
             p.setPen(QPen(QColor(227, 185, 106, 235), 2, Qt.PenStyle.DashLine))
             p.setBrush(QColor(197, 160, 89, 26))
             p.drawRoundedRect(1, 1, w - 2, h - 2, 8, 8)
-            f = p.font(); f.setPointSize(9); f.setBold(True); p.setFont(f)
+            f = p.font(); f.setPointSize(8); f.setBold(True); p.setFont(f)
+            fm = p.fontMetrics()
+            # draggable marker handles (events + camps); labels alternate above/below
+            _pts = self.ctx.qol.calibration_points(self._points())
+            for _i, pt in enumerate(_pts):
+                cx, cy = int(pt["pos"][0] * w), int(pt["pos"][1] * h)
+                p.setPen(QPen(QColor(227, 185, 106, 240), 1))
+                p.setBrush(QColor(227, 185, 106, 235) if pt["id"] == self._drag_id else QColor(10, 14, 20, 235))
+                p.drawEllipse(cx - 7, cy - 7, 14, 14)
+                lbl = pt["label"]
+                tw = fm.horizontalAdvance(lbl) + 6
+                tx = min(max(2, cx - tw // 2), w - tw - 2)
+                ty = (cy - fm.height() - 12) if (_i % 2) else (cy + 9)
+                ty = max(2, min(ty, h - fm.height() - 6))
+                p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(10, 14, 20, 220))
+                p.drawRoundedRect(tx, ty, tw, fm.height() + 3, 4, 4)
+                p.setPen(QColor(241, 245, 249))
+                p.drawText(tx + 3, ty + 1, tw - 6, fm.height() + 1, Qt.AlignmentFlag.AlignCenter, lbl)
             p.setPen(QColor(255, 255, 255, 235))
             p.drawText(self.rect().adjusted(8, 8, -8, -8),
                        Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
-                       "Перетащи рамку на миникарту\nугол — размер\nEnter — сохранить, Esc — отмена")
+                       "Рамка на миникарту · тяни точки маркеров ·\nEnter — сохранить, Esc — отмена")
             p.fillRect(w - 14, h - 14, 12, 12, QColor(227, 185, 106, 220))
             p.end()
             return
@@ -363,12 +411,36 @@ class MinimapOverlay(QWidget):
             p.setPen(QColor(15, 20, 28) if active else QColor(241, 245, 249))
             p.drawText(x + 6, y + 3, tw - 12, th - 6, Qt.AlignmentFlag.AlignCenter, text)
 
+        pts = self._points()
         if not self.ctx.no_roles:          # Conquest map markers (Joust map differs)
-            for m in self.ctx.qol.minimap_markers(t):
+            # collapse markers at the same spot to the active / nearest upcoming one
+            by_spot = {}
+            for m in self.ctx.qol.minimap_markers(t, pts):
+                key = (round(m["x"], 2), round(m["y"], 2))
+                cur = by_spot.get(key)
+                if cur is None:
+                    by_spot[key] = m
+                elif m.get("active") and not cur.get("active"):
+                    by_spot[key] = m
+                elif not cur.get("active") and m["in"] < cur["in"]:
+                    by_spot[key] = m
+            for m in by_spot.values():
                 if m.get("active"):
                     pill(f"{m['label']} · СЕЙЧАС", m["x"] * w, m["y"] * h, active=True)
                 else:
                     pill(f"{m['label']} {fmt_countdown(m['in'])}", m["x"] * w, m["y"] * h)
+            now = time.time()
+            for key, short, mx, my, _resp in self.ctx.qol.camp_points(pts):
+                spawn_at = self.ctx._camp_timers.get(key)
+                if not spawn_at:
+                    continue
+                left = spawn_at - now
+                if left < -10:
+                    continue
+                if left <= 0:
+                    pill(f"{short} · СЕЙЧАС", mx * w, my * h, active=True)
+                else:
+                    pill(f"{short} {fmt_countdown(left)}", mx * w, my * h)
 
         ws = self.ctx.qol.wave_state(t)
         if ws:
@@ -389,6 +461,19 @@ class MinimapOverlay(QWidget):
     def mousePressEvent(self, event):
         if not self.calibrating or event.button() != Qt.MouseButton.LeftButton:
             return
+        lp = event.position().toPoint()
+        w, h = self.width(), self.height()
+        # grab nearest marker handle?
+        best, best_d = None, 15
+        for pt in self.ctx.qol.calibration_points(self._points()):
+            cx, cy = pt["pos"][0] * w, pt["pos"][1] * h
+            d = ((lp.x() - cx) ** 2 + (lp.y() - cy) ** 2) ** 0.5
+            if d <= best_d:
+                best, best_d = pt["id"], d
+        if best is not None:
+            self._drag_id = best
+            self.update()
+            return
         gp = event.globalPosition().toPoint()
         if gp.x() >= self.geometry().right() - 16 and gp.y() >= self.geometry().bottom() - 16:
             self._resizing = True
@@ -397,7 +482,16 @@ class MinimapOverlay(QWidget):
             self._drag = gp - self.frameGeometry().topLeft()
 
     def mouseMoveEvent(self, event):
-        if not self.calibrating or self._drag is None:
+        if not self.calibrating:
+            return
+        if self._drag_id is not None:
+            w, h = max(1, self.width()), max(1, self.height())
+            nx = min(1.0, max(0.0, event.position().x() / w))
+            ny = min(1.0, max(0.0, event.position().y() / h))
+            self._edit_points[self._drag_id] = [nx, ny]
+            self.update()
+            return
+        if self._drag is None:
             return
         gp = event.globalPosition().toPoint()
         if self._resizing:
@@ -412,6 +506,8 @@ class MinimapOverlay(QWidget):
     def mouseReleaseEvent(self, event):
         self._drag = None
         self._resizing = False
+        self._drag_id = None
+        self.update()
 
     def keyPressEvent(self, event):
         if not self.calibrating:
@@ -436,7 +532,7 @@ class OverlayManagerCard(OverlayCard):
     def __init__(self, ctx, config, on_change=None):
         super().__init__("manager", config, on_change)
         self.ctx = ctx
-        self.add_title("Оверлеи помощника · Alt+Shift")
+        self.add_title("Оверлеи помощника · Alt+G")
         for key, text in self.ITEMS:
             cb = QCheckBox(text)
             cb.setChecked(bool(config.get(key, True)))
@@ -454,6 +550,9 @@ class OverlayManagerCard(OverlayCard):
         btn_cal = QPushButton("Калибровать миникарту")
         btn_cal.clicked.connect(ctx.start_minimap_calibration)
         row2.addWidget(btn_cal)
+        btn_camp = QPushButton("Лагеря: зачистка…")
+        btn_camp.clicked.connect(ctx.show_camp_menu)
+        row2.addWidget(btn_camp)
         row2.addStretch(1)
         self.body.addLayout(row2)
 
@@ -479,6 +578,7 @@ class AssistantOverlays(QObject):
         self._allies = {}
         self._route_idx = 0
         self._last_advice = None
+        self._camp_timers = {}
         self._async_jobs = []
         self._cards = {}
         self._manager = None
@@ -646,6 +746,7 @@ class AssistantOverlays(QObject):
         except (TypeError, ValueError):
             self._clock_t0 = time.time()
         self._route_idx = 0
+        self._camp_timers.clear()
         self.set_phase("ingame")
         self._tick()
 
@@ -817,6 +918,39 @@ class AssistantOverlays(QObject):
         self._apply_visibility()
         self._tick()
 
+    def mark_camp(self, key, cleared_at=None):
+        """Mark camp as cleared now → respawn countdown shown on the minimap."""
+        resp = self.qol.respawn_for(key) or 180
+        base = cleared_at if cleared_at is not None else time.time()
+        self._camp_timers[key] = float(base) + float(resp)
+        if self.minimap.isVisible():
+            self.minimap.update()
+
+    def reset_camps(self):
+        self._camp_timers.clear()
+        if self.minimap.isVisible():
+            self.minimap.update()
+
+    def show_camp_menu(self):
+        """Popup menu: mark a camp as cleared / see respawn countdowns."""
+        pts = self._config.get("minimap_points") or {}
+        menu = QMenu()
+        menu.setStyleSheet("QMenu{background:#111827;color:#e5e7eb;border:1px solid #C5A059;} "
+                           "QMenu::item:selected{background:#C5A059;color:#111827;} "
+                           "QMenu::separator{background:#334155;height:1px;margin:4px 8px;}")
+        now = time.time()
+        for key, short, _x, _y, resp in self.qol.camp_points(pts):
+            left = (self._camp_timers.get(key) or 0.0) - now
+            if left > 0:
+                txt = f"{short} — осталось {fmt_countdown(left)} (клик — заново)"
+            else:
+                txt = f"{short} — зачищен → {fmt_countdown(resp or 180)}"
+            act = menu.addAction(txt)
+            act.triggered.connect(lambda checked=False, k=key: self.mark_camp(k))
+        menu.addSeparator()
+        menu.addAction("Сбросить таймеры лагерей").triggered.connect(self.reset_camps)
+        menu.exec(QCursor.pos())
+
     def start_minimap_calibration(self):
         self.minimap.start_calibration()
 
@@ -959,6 +1093,10 @@ class AssistantOverlays(QObject):
         return max(0.0, time.time() - self._clock_t0)
 
     def _tick(self):
+        if getattr(self, "_camp_timers", None):
+            _now = time.time()
+            for _k in [k for k, at in self._camp_timers.items() if _now > at + 10]:
+                self._camp_timers.pop(_k, None)
         t = self.elapsed()
         if t is None:
             self.lbl_wave.setText("Волна: — (ждём старт матча)")
@@ -1049,6 +1187,7 @@ class AssistantOverlays(QObject):
                 add(f"  Билд {v['lead_name']}: {ws} ({v['games']}и)")
         menu.addSeparator()
         menu.addAction("Обновить").triggered.connect(self.refresh_items)
-        menu.addAction("Менеджер оверлеев (Alt+Shift)").triggered.connect(self.toggle_manager)
+        menu.addAction("Лагеря: отметить зачистку…").triggered.connect(self.show_camp_menu)
+        menu.addAction("Менеджер оверлеев (Alt+G)").triggered.connect(self.toggle_manager)
         menu.addAction("Тир-лист…").triggered.connect(self.open_tier_dialog)
         menu.exec(QCursor.pos())

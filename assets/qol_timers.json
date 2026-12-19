@@ -1,5 +1,5 @@
 {
-  "_source": "SMITE 2 OB47 era defaults; checked 2026-12; update alongside patches. Times are match clock (mm:ss from Match State InProgress).",
+  "_source": "SMITE 2 OB47-era defaults (senseos.gg conquest-map guide, Nov 2026) + calibrated marker positions in config 'minimap_points'; map orientation: Order base bottom, Chaos top, Gold Fury pit left of centre, Fire Giant pit right of centre.",
   "wave": {
     "interval": 30.0,
     "mid_contact": 23.0,
@@ -13,112 +13,148 @@
   },
   "clock_events": [
     {
-      "t": 15,
-      "label": "Gold Fury pots (0:15)",
-      "repeat": null
-    },
-    {
+      "id": "harpies",
       "t": 60,
       "label": "Rotating Harpies (1:00, then every 1:30)",
       "repeat": 90,
       "pos": [
         0.5,
-        0.52
+        0.4
       ],
       "short": "Харпии"
     },
     {
+      "id": "buff",
       "t": 95,
       "label": "Первый мид-бафф / Оракулы (1:35)",
       "repeat": null,
       "pos": [
-        0.42,
-        0.5
+        0.44,
+        0.36
       ],
       "short": "Бафф"
     },
     {
+      "id": "moon",
       "t": 360,
       "label": "Moonlight Phase #1 (6:00) — база-телепорты открываются",
       "repeat": 360,
       "pos": [
         0.5,
-        0.1
+        0.5
       ],
       "short": "Луна"
     },
     {
       "t": 420,
-      "label": "Бруты в волнах (7:00)",
-      "repeat": null
+      "label": "Бруты в волнах (7:00)"
+    },
+    {
+      "id": "queen",
+      "t": 720,
+      "label": "Moonlight Queen (фаза 2, 12:00) — яма Fire Giant",
+      "repeat": null,
+      "pos": [
+        0.63,
+        0.5
+      ],
+      "short": "Квин"
     },
     {
       "t": 900,
-      "label": "Бруты в волнах (15:00)",
-      "repeat": null
+      "label": "Бруты в волнах (15:00)"
+    },
+    {
+      "id": "af",
+      "t": 1080,
+      "label": "Ancient Fury (фаза 3, 18:00)",
+      "repeat": null,
+      "pos": [
+        0.63,
+        0.5
+      ],
+      "short": "AF"
     },
     {
       "t": 1380,
-      "label": "Бруты в волнах (23:00)",
-      "repeat": null
+      "label": "Бруты в волнах (23:00)"
     },
     {
-      "t": 600,
-      "label": "Fire Giant окно (10:00, ориентир — проверь по патчу)",
+      "id": "fgp",
+      "t": 1440,
+      "label": "Enhanced Fire Giant (фаза 4, 24:00)",
       "repeat": null,
       "pos": [
-        0.2,
-        0.22
+        0.63,
+        0.5
       ],
-      "short": "FG"
-    },
-    {
-      "t": 660,
-      "label": "Pyromancer (11:00, ориентир OB9)",
-      "repeat": null,
-      "pos": [
-        0.8,
-        0.78
-      ],
-      "short": "Pyro"
+      "short": "FG+"
     }
   ],
   "camps": {
     "blue": {
       "name": "Blue Buff (Satyr)",
-      "respawn": 180
+      "respawn": 180,
+      "pos": [
+        0.26,
+        0.7
+      ]
     },
     "red": {
       "name": "Red Buff (Manticore)",
-      "respawn": 180
+      "respawn": 180,
+      "pos": [
+        0.34,
+        0.64
+      ]
     },
     "purple": {
       "name": "Purple Buff (Chimera)",
-      "respawn": 180
+      "respawn": 180,
+      "pos": [
+        0.7,
+        0.7
+      ]
     },
     "yellow": {
       "name": "Yellow Buff (Pathfinder)",
-      "respawn": 180
+      "respawn": 180,
+      "pos": [
+        0.34,
+        0.52
+      ]
     },
     "wraith": {
       "name": "Neutral (Wraiths)",
-      "respawn": 180
+      "respawn": 180,
+      "pos": [
+        0.42,
+        0.58
+      ]
     },
     "cyclops": {
       "name": "Cyclops",
-      "respawn": 240
+      "respawn": 240,
+      "pos": [
+        0.56,
+        0.6
+      ]
     },
     "scorpion": {
       "name": "Scorpion",
-      "respawn": 240
-    },
-    "harpy": {
-      "name": "Harpy",
-      "respawn": 90
+      "respawn": 240,
+      "pos": [
+        0.64,
+        0.42
+      ]
     },
     "firebrand": {
       "name": "Firebrand (в яме FG)",
-      "respawn": 120
+      "respawn": 120,
+      "pos": [
+        0.63,
+        0.5
+      ]
     }
   },
   "routes": {

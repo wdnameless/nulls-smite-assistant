@@ -121,27 +121,30 @@ class QoL:
         out.sort(key=lambda e: e["in"])
         return out[:limit]
 
-    def minimap_markers(self, elapsed):
+    def minimap_markers(self, elapsed, points=None):
         """Clock events with map position → markers for the minimap overlay.
 
-        Each: {label (short), x, y (0..1 inside minimap), in (seconds, <=0 = NOW),
-               active (just spawned → flash)}.
+        points: optional {event_id: [x, y]} overrides (user calibration).
+        Each: {id, label, x, y (0..1 inside minimap), in (seconds, <=0 = NOW), active}.
         """
         try:
             t = float(elapsed)
         except (TypeError, ValueError):
             return []
+        points = points or {}
         out = []
         for ev in self.clock_events:
             pos = ev.get("pos")
             if not (isinstance(pos, (list, tuple)) and len(pos) == 2):
                 continue
+            eid = ev.get("id")
+            if eid and isinstance(points.get(eid), (list, tuple)) and len(points[eid]) == 2:
+                pos = points[eid]
             try:
                 t0 = float(ev.get("t", 0))
             except (TypeError, ValueError):
                 continue
             rep = ev.get("repeat")
-            label = ev.get("short") or ev.get("label", "")
             nxt, active = None, False
             if t <= t0:
                 nxt = t0
@@ -158,8 +161,39 @@ class QoL:
                     nxt, active = t0, True
                 else:
                     continue
-            out.append({"label": label, "x": float(pos[0]), "y": float(pos[1]),
-                        "in": nxt - t, "active": active})
+            out.append({"id": eid, "label": ev.get("short") or ev.get("label", ""),
+                        "x": float(pos[0]), "y": float(pos[1]), "in": nxt - t, "active": active})
+        return out
+
+    def camp_points(self, points=None):
+        """[(camp_key, short_name, x, y, respawn_s)] for camps that have a map position."""
+        points = points or {}
+        out = []
+        for key, c in (self.camps or {}).items():
+            if not isinstance(c, dict):
+                continue
+            pos = c.get("pos")
+            if isinstance(points.get(key), (list, tuple)) and len(points[key]) == 2:
+                pos = points[key]
+            if not (isinstance(pos, (list, tuple)) and len(pos) == 2):
+                continue
+            name = c.get("name", key)
+            short = name.split("(")[0].strip()
+            out.append((key, short, float(pos[0]), float(pos[1]), c.get("respawn")))
+        return out
+
+    def calibration_points(self, points=None):
+        """All draggable map markers: event markers + camps."""
+        out = []
+        for ev in self.clock_events:
+            pos = ev.get("pos")
+            if isinstance(pos, (list, tuple)) and len(pos) == 2 and ev.get("id"):
+                eid = ev["id"]
+                if isinstance(points.get(eid), (list, tuple)) and len(points[eid]) == 2:
+                    pos = points[eid]
+                out.append({"id": eid, "label": ev.get("short") or eid, "pos": [float(pos[0]), float(pos[1])]})
+        for key, short, x, y, _r in self.camp_points(points):
+            out.append({"id": key, "label": short, "pos": [x, y]})
         return out
 
     # ------------------------------------------------------------- routes

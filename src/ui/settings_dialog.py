@@ -472,8 +472,9 @@ class SettingsDialog(QDialog):
             ("toggle_size", _t("key_toggle_size")),
             ("toggle_source", _t("key_toggle")),
             ("assistant_advice", "Предметы — попап (SmiteBrain)"),
-            ("overlay_manager", "Менеджер оверлеев (Alt+Shift)"),
+            ("overlay_manager", "Менеджер оверлеев (Alt+G)"),
             ("minimap_toggle", "Миникарта — оверлей таймеров (Alt+N)"),
+            ("camp_menu", "Лагеря — зачистка/таймеры (Alt+J)"),
         ]
         for action_key, action_label in actions:
             row = QWidget()
@@ -563,8 +564,9 @@ class SettingsDialog(QDialog):
             "toggle_size": "Alt+M",
             "toggle_source": "Alt+Q",
             "assistant_advice": "Alt+I",
-            "overlay_manager": "Alt+Shift",
+            "overlay_manager": "Alt+G",
             "minimap_toggle": "Alt+N",
+            "camp_menu": "Alt+J",
         }
         return defaults.get(action, "")
 

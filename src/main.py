@@ -20,7 +20,7 @@ from core.translations import Translator, _t
 from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 
-CURRENT_VERSION = "1.4.1"
+CURRENT_VERSION = "1.4.2"
 API_BASE_URL = "https://kuzenbot.duckdns.org/api/v1"
 
 STATE_LOADING = "loading"
@@ -476,6 +476,7 @@ class SmiteController(QObject):
         self.hotkey_listener.assistant_advice.connect(self._show_items_advice)
         self.hotkey_listener.overlay_manager.connect(self._toggle_overlay_manager)
         self.hotkey_listener.minimap_toggle.connect(self._toggle_minimap_hotkey)
+        self.hotkey_listener.camp_menu.connect(self._show_camp_menu_hotkey)
         self._rebuild_shortcuts(self._config)
         self.app.aboutToQuit.connect(self._on_app_quit)
 
@@ -606,9 +607,17 @@ class SmiteController(QObject):
             "show_hide", "lock_unlock", "next_build", 
             "prev_build", "quick_search", "toggle_source",
             "quick_auto_search", "toggle_size", "assistant_advice", "overlay_manager",
-            "minimap_toggle"
+            "minimap_toggle", "camp_menu"
         ]
         
+        # Migracja: старый дефолт Alt+Shift конфликтовал с переключением раскладки Windows
+        if keybinds.get("overlay_manager") == "Alt+Shift":
+            keybinds["overlay_manager"] = "Alt+G"
+            try:
+                self._save_config()
+            except Exception:
+                pass
+
         # Sprawdzamy czy w configu brakuje jakichś wartości i dodajemy domyślne
         for action in expected_actions:
             if action not in keybinds:
@@ -634,8 +643,9 @@ class SmiteController(QObject):
             "toggle_size": "Alt+M",
             "toggle_source": "Alt+Q",
             "assistant_advice": "Alt+I",
-            "overlay_manager": "Alt+Shift",
+            "overlay_manager": "Alt+G",
             "minimap_toggle": "Alt+N",
+            "camp_menu": "Alt+J",
         }
         return defaults.get(action, "")
 
@@ -834,6 +844,13 @@ class SmiteController(QObject):
                 self.assistant.toggle_manager()
             except Exception as e:
                 logger.warning(f"[Assistant] overlay manager error: {e}")
+
+    def _show_camp_menu_hotkey(self):
+        if self.assistant is not None:
+            try:
+                self.assistant.show_camp_menu()
+            except Exception as e:
+                logger.warning(f"[Assistant] camp menu error: {e}")
 
     def _toggle_minimap_hotkey(self):
         if self.assistant is not None:
