@@ -117,3 +117,13 @@
   тир-листы (winRateLowerBound), пик/винрейт, матчапы (против конкретных), recent-builds (core items, opponents, result) — CC BY 4.0 «Stats by smitebrain».
 - Локальные данные игры: gods_db.json/items.json/abilities, лог Hemingway.log (пики, Match State, тайминги).
 - Официального открытого API статистики у Hi-Rez нет — SmiteBrain максимально близко к «официальной» выборке (реальные ranked-матчи).
+
+
+## 10. Итерация 1.3.1 (19.12.2026) — закрытые пункты плана
+- [x] **Билды-варианты (tier builds)**: `Advisor.build_variants(god, role, enemies)` — группировка recent-builds по ПЕРВОМУ core-предмету (порядок по position), плюс топ-3 следующих предметов, винрейт, Wilson, и vs-враги винрейт если выборка ≥2. Вывод в блоке Предметы и в попапе.
+- [x] **Starters / relics / curios**: `Advisor.loadout(god, role)` из god_detail (`starters/relics/curios`, сортировка по useRate) с фолбэком из recent-builds. Вывод: «Стартер: … · Реликвии: … · Курио: …».
+- [x] **Тир-лист отдельным экраном**: `TierListDialog` (кнопка «Тир-лист» в драфт-блоке) — таблица Тир/Бог/Винрейт/Пикрейт/Игры, выбор роль×ранг (master/obsidian/demigod), сортировка по winRate, ≥50 игр, tiers S..D по квантилям.
+- [x] **Хоткей-попап «Предметы»**: `Alt+I` (action `assistant_advice` в hotkeys.py, main.py, вкладка «Клавиши» настроек) — QMenu у курсора: предметы, стартер/реликвии/курио, билды, «Обновить», «Тир-лист…».
+- [x] **Свой канал обновлений по кнопке**: форк `wdnameless/KuzenBot`, `version.json` в main (1.3.1) + релиз `v1.3.1` с `KuzenBot_v1_3_1_win64.zip` (61 МБ). UpdateCheckerWorker смотрит в raw форка; UpdateDownloaderWorker умеет .zip; `_on_update_downloaded` → `_apply_zip_update`: распаковка в temp → detached cmd ждёт выхода процесса → robocopy /E /IS /IT → запуск нового exe.
+- [ ] OCR-голод (опция) — остаётся.
+- [ ] (идея) ручной «Проверить обновления» в настройках.
