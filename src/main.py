@@ -20,7 +20,7 @@ from core.translations import Translator, _t
 from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 
-CURRENT_VERSION = "1.4.0"
+CURRENT_VERSION = "1.4.1"
 API_BASE_URL = "https://kuzenbot.duckdns.org/api/v1"
 
 STATE_LOADING = "loading"
@@ -475,6 +475,7 @@ class SmiteController(QObject):
         self.hotkey_listener.toggle_size_mode.connect(self.overlay.toggle_mode)
         self.hotkey_listener.assistant_advice.connect(self._show_items_advice)
         self.hotkey_listener.overlay_manager.connect(self._toggle_overlay_manager)
+        self.hotkey_listener.minimap_toggle.connect(self._toggle_minimap_hotkey)
         self._rebuild_shortcuts(self._config)
         self.app.aboutToQuit.connect(self._on_app_quit)
 
@@ -604,7 +605,8 @@ class SmiteController(QObject):
         expected_actions = [
             "show_hide", "lock_unlock", "next_build", 
             "prev_build", "quick_search", "toggle_source",
-            "quick_auto_search", "toggle_size", "assistant_advice", "overlay_manager"
+            "quick_auto_search", "toggle_size", "assistant_advice", "overlay_manager",
+            "minimap_toggle"
         ]
         
         # Sprawdzamy czy w configu brakuje jakichś wartości i dodajemy domyślne
@@ -633,6 +635,7 @@ class SmiteController(QObject):
             "toggle_source": "Alt+Q",
             "assistant_advice": "Alt+I",
             "overlay_manager": "Alt+Shift",
+            "minimap_toggle": "Alt+N",
         }
         return defaults.get(action, "")
 
@@ -831,6 +834,13 @@ class SmiteController(QObject):
                 self.assistant.toggle_manager()
             except Exception as e:
                 logger.warning(f"[Assistant] overlay manager error: {e}")
+
+    def _toggle_minimap_hotkey(self):
+        if self.assistant is not None:
+            try:
+                self.assistant.toggle_minimap()
+            except Exception as e:
+                logger.warning(f"[Assistant] minimap toggle error: {e}")
 
     def _open_tier_dialog_tray(self):
         if self.assistant is not None:
@@ -1221,6 +1231,7 @@ class SmiteController(QObject):
             "opacity_app": 1.0,
             # --- SmiteBrain Assistant (Панель помощника) ---
             "assistant_enabled": True,
+            "assistant_minimap": True,
             "assistant_draft": True,
             "assistant_items": True,
             "assistant_wave": True,

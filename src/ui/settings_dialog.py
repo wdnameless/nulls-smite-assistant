@@ -473,6 +473,7 @@ class SettingsDialog(QDialog):
             ("toggle_source", _t("key_toggle")),
             ("assistant_advice", "Предметы — попап (SmiteBrain)"),
             ("overlay_manager", "Менеджер оверлеев (Alt+Shift)"),
+            ("minimap_toggle", "Миникарта — оверлей таймеров (Alt+N)"),
         ]
         for action_key, action_label in actions:
             row = QWidget()
@@ -563,6 +564,7 @@ class SettingsDialog(QDialog):
             "toggle_source": "Alt+Q",
             "assistant_advice": "Alt+I",
             "overlay_manager": "Alt+Shift",
+            "minimap_toggle": "Alt+N",
         }
         return defaults.get(action, "")
 
@@ -695,6 +697,7 @@ class SettingsDialog(QDialog):
             ("assistant_items", "Рекомендации предметов под моего бога и врагов"),
             ("assistant_wave", "Wave-таймер и таймеры событий (волна, бафы, фазы)"),
             ("assistant_jungle", "Маршрут фарма леса (джангл)"),
+            ("assistant_minimap", "Оверлей на миникарте: таймеры спаунов/волн (Alt+N)"),
         ]
         self._assistant_boxes = {}
         for key, text in defs:

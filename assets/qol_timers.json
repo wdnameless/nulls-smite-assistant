@@ -20,17 +20,32 @@
     {
       "t": 60,
       "label": "Rotating Harpies (1:00, then every 1:30)",
-      "repeat": 90
+      "repeat": 90,
+      "pos": [
+        0.5,
+        0.52
+      ],
+      "short": "Харпии"
     },
     {
       "t": 95,
       "label": "Первый мид-бафф / Оракулы (1:35)",
-      "repeat": null
+      "repeat": null,
+      "pos": [
+        0.42,
+        0.5
+      ],
+      "short": "Бафф"
     },
     {
       "t": 360,
       "label": "Moonlight Phase #1 (6:00) — база-телепорты открываются",
-      "repeat": 360
+      "repeat": 360,
+      "pos": [
+        0.5,
+        0.1
+      ],
+      "short": "Луна"
     },
     {
       "t": 420,
@@ -50,12 +65,22 @@
     {
       "t": 600,
       "label": "Fire Giant окно (10:00, ориентир — проверь по патчу)",
-      "repeat": null
+      "repeat": null,
+      "pos": [
+        0.2,
+        0.22
+      ],
+      "short": "FG"
     },
     {
       "t": 660,
       "label": "Pyromancer (11:00, ориентир OB9)",
-      "repeat": null
+      "repeat": null,
+      "pos": [
+        0.8,
+        0.78
+      ],
+      "short": "Pyro"
     }
   ],
   "camps": {

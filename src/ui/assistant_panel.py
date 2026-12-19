@@ -265,6 +265,163 @@ class OverlayCard(QWidget):
 
 # --------------------------------------------------------------- overlay manager
 
+class MinimapOverlay(QWidget):
+    """Click-through overlay pinned over the in-game minimap: spawn/wave timers.
+
+    Calibration (Alt+Shift manager → «Калибровать миникарту»): drag to move,
+    drag the bottom-right corner to resize, Enter = save, Esc = cancel.
+    Normal mode is transparent for mouse input, so minimap clicks work in game.
+    """
+
+    def __init__(self, ctx):
+        super().__init__(None)
+        self.ctx = ctx
+        self.calibrating = False
+        self._drag = None
+        self._resizing = False
+        self._orig_rect = None
+        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
+                            | Qt.WindowType.Tool | Qt.WindowType.WindowTransparentForInput)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._apply_rect_from_config()
+
+    def _apply_rect_from_config(self):
+        r = self.ctx._config.get("minimap_rect")
+        if isinstance(r, (list, tuple)) and len(r) == 4:
+            try:
+                x, y, w, h = (int(v) for v in r)
+                self.setGeometry(x, y, max(80, w), max(80, h))
+                return
+            except Exception:
+                pass
+        scr = QGuiApplication.primaryScreen().availableGeometry()
+        w = min(300, max(160, int(scr.width() * 0.16)))
+        h = int(w * 0.92)
+        self.setGeometry(scr.right() - w - 12, scr.top() + 80, w, h)
+
+    def start_calibration(self):
+        self._orig_rect = self.geometry()
+        self.calibrating = True
+        self.setWindowFlag(Qt.WindowType.WindowTransparentForInput, False)
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self.setFocus()
+        self.update()
+
+    def finish_calibration(self, save=True):
+        if not self.calibrating:
+            return
+        self.calibrating = False
+        if save:
+            g = self.geometry()
+            self.ctx._config["minimap_rect"] = [g.x(), g.y(), g.width(), g.height()]
+            self.ctx._save()
+        elif self._orig_rect is not None:
+            self.setGeometry(self._orig_rect)
+        self.setWindowFlag(Qt.WindowType.WindowTransparentForInput, True)
+        self.show()
+        self.update()
+        self.ctx._apply_visibility()
+
+    # ------------------------------------------------------------- painting
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.width(), self.height()
+        if self.calibrating:
+            p.setPen(QPen(QColor(227, 185, 106, 235), 2, Qt.PenStyle.DashLine))
+            p.setBrush(QColor(197, 160, 89, 26))
+            p.drawRoundedRect(1, 1, w - 2, h - 2, 8, 8)
+            f = p.font(); f.setPointSize(9); f.setBold(True); p.setFont(f)
+            p.setPen(QColor(255, 255, 255, 235))
+            p.drawText(self.rect().adjusted(8, 8, -8, -8),
+                       Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
+                       "Перетащи рамку на миникарту\nугол — размер\nEnter — сохранить, Esc — отмена")
+            p.fillRect(w - 14, h - 14, 12, 12, QColor(227, 185, 106, 220))
+            p.end()
+            return
+
+        t = self.ctx.elapsed()
+        if t is None:
+            p.end()
+            return
+        f = p.font(); f.setPointSize(8); f.setBold(True); p.setFont(f)
+        fm = p.fontMetrics()
+
+        def pill(text, cx, cy, active=False):
+            tw = fm.horizontalAdvance(text) + 12
+            th = fm.height() + 6
+            x = max(2, min(int(cx - tw / 2), w - tw - 2))
+            y = max(2, min(int(cy - th / 2), h - th - 2))
+            p.setPen(QPen(QColor(227, 185, 106, 210), 1))
+            p.setBrush(QColor(227, 185, 106, 245) if active else QColor(10, 14, 20, 228))
+            p.drawRoundedRect(x, y, tw, th, 6, 6)
+            p.setPen(QColor(15, 20, 28) if active else QColor(241, 245, 249))
+            p.drawText(x + 6, y + 3, tw - 12, th - 6, Qt.AlignmentFlag.AlignCenter, text)
+
+        if not self.ctx.no_roles:          # Conquest map markers (Joust map differs)
+            for m in self.ctx.qol.minimap_markers(t):
+                if m.get("active"):
+                    pill(f"{m['label']} · СЕЙЧАС", m["x"] * w, m["y"] * h, active=True)
+                else:
+                    pill(f"{m['label']} {fmt_countdown(m['in'])}", m["x"] * w, m["y"] * h)
+
+        ws = self.ctx.qol.wave_state(t)
+        if ws:
+            text = f"Волна #{ws['wave_no']} · {fmt_countdown(ws['next_spawn_in'])}"
+            tw = min(fm.horizontalAdvance(text) + 14, w - 8)
+            th = fm.height() + 7
+            x = max(2, (w - tw) // 2)
+            y = h - th - 4
+            p.setPen(QPen(QColor(227, 185, 106, 200), 1))
+            p.setBrush(QColor(10, 14, 20, 225))
+            p.drawRoundedRect(x, y, tw, th, 6, 6)
+            p.setPen(QColor(241, 245, 249))
+            p.drawText(x + 7, y + 3, tw - 14, th - 6, Qt.AlignmentFlag.AlignCenter, text)
+        p.end()
+
+    # ------------------------------------------------- calibration mouse/keys
+
+    def mousePressEvent(self, event):
+        if not self.calibrating or event.button() != Qt.MouseButton.LeftButton:
+            return
+        gp = event.globalPosition().toPoint()
+        if gp.x() >= self.geometry().right() - 16 and gp.y() >= self.geometry().bottom() - 16:
+            self._resizing = True
+            self._drag = gp
+        else:
+            self._drag = gp - self.frameGeometry().topLeft()
+
+    def mouseMoveEvent(self, event):
+        if not self.calibrating or self._drag is None:
+            return
+        gp = event.globalPosition().toPoint()
+        if self._resizing:
+            g = self.geometry()
+            g.setRight(max(g.left() + 80, gp.x()))
+            g.setBottom(max(g.top() + 80, gp.y()))
+            self.setGeometry(g)
+        else:
+            self.move(gp - self._drag)
+        self.update()
+
+    def mouseReleaseEvent(self, event):
+        self._drag = None
+        self._resizing = False
+
+    def keyPressEvent(self, event):
+        if not self.calibrating:
+            return
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.finish_calibration(True)
+        elif event.key() == Qt.Key.Key_Escape:
+            self.finish_calibration(False)
+
+
 class OverlayManagerCard(OverlayCard):
     """Alt+Shift in-game overlay manager (Blitz-style): switch overlays on/off."""
 
@@ -273,6 +430,7 @@ class OverlayManagerCard(OverlayCard):
         ("assistant_items", "Предметы, стартер, билды"),
         ("assistant_wave", "Таймеры (волна, фазы, события)"),
         ("assistant_jungle", "Маршрут леса (Conquest, лесник)"),
+        ("assistant_minimap", "Миникарта: таймеры спаунов/волн (Alt+N)"),
     )
 
     def __init__(self, ctx, config, on_change=None):
@@ -291,8 +449,13 @@ class OverlayManagerCard(OverlayCard):
         btn_ref = QPushButton("Обновить")
         btn_ref.clicked.connect(ctx.refresh_all)
         row.addWidget(btn_ref)
-        row.addStretch(1)
         self.body.addLayout(row)
+        row2 = QHBoxLayout()
+        btn_cal = QPushButton("Калибровать миникарту")
+        btn_cal.clicked.connect(ctx.start_minimap_calibration)
+        row2.addWidget(btn_cal)
+        row2.addStretch(1)
+        self.body.addLayout(row2)
 
 
 # ------------------------------------------------------------ overlays controller
@@ -330,6 +493,7 @@ class AssistantOverlays(QObject):
         self._build_items()
         self._build_timers()
         self._build_jungle()
+        self.minimap = MinimapOverlay(self)
 
         self._timer = QTimer(self)
         self._timer.setInterval(1000)
@@ -444,6 +608,12 @@ class AssistantOverlays(QObject):
                 y_off += max(c.height(), 40) + 8
             elif c.isVisible():
                 c.hide()
+        mm = ingame and bool(cfg.get("assistant_minimap", True))
+        if mm:
+            if not self.minimap.isVisible():
+                self.minimap.show()
+        elif self.minimap.isVisible() and not self.minimap.calibrating:
+            self.minimap.hide()
         if not base and self._manager is not None and self._manager.isVisible():
             self._manager.hide()
 
@@ -640,6 +810,16 @@ class AssistantOverlays(QObject):
         self._manager.show()
         self._manager.raise_()
 
+    def toggle_minimap(self):
+        """Hotkey: switch the minimap timers overlay on/off (persisted)."""
+        self._config["assistant_minimap"] = not bool(self._config.get("assistant_minimap", True))
+        self._save()
+        self._apply_visibility()
+        self._tick()
+
+    def start_minimap_calibration(self):
+        self.minimap.start_calibration()
+
     # ------------------------------------------------------------ draft fetch
 
     def refresh_draft(self):
@@ -794,6 +974,8 @@ class AssistantOverlays(QObject):
             evs = self.qol.upcoming_clock_events(t, horizon=300, limit=3)
             self.lbl_events.setText(" | ".join(f"{fmt_countdown(e['in'])}: {e['label']}" for e in evs) or "—")
         self._refresh_route()
+        if getattr(self, "minimap", None) is not None and self.minimap.isVisible():
+            self.minimap.update()
 
     def _route_steps(self):
         return self.qol.route("jungle")

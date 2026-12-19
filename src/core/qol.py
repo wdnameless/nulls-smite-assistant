@@ -121,6 +121,47 @@ class QoL:
         out.sort(key=lambda e: e["in"])
         return out[:limit]
 
+    def minimap_markers(self, elapsed):
+        """Clock events with map position → markers for the minimap overlay.
+
+        Each: {label (short), x, y (0..1 inside minimap), in (seconds, <=0 = NOW),
+               active (just spawned → flash)}.
+        """
+        try:
+            t = float(elapsed)
+        except (TypeError, ValueError):
+            return []
+        out = []
+        for ev in self.clock_events:
+            pos = ev.get("pos")
+            if not (isinstance(pos, (list, tuple)) and len(pos) == 2):
+                continue
+            try:
+                t0 = float(ev.get("t", 0))
+            except (TypeError, ValueError):
+                continue
+            rep = ev.get("repeat")
+            label = ev.get("short") or ev.get("label", "")
+            nxt, active = None, False
+            if t <= t0:
+                nxt = t0
+            elif rep:
+                step = float(rep)
+                if step <= 0:
+                    continue
+                k = int((t - t0) // step)
+                last = t0 + k * step
+                active = (t - last) <= 6.0
+                nxt = last if active else last + step
+            else:
+                if t - t0 <= 6.0:
+                    nxt, active = t0, True
+                else:
+                    continue
+            out.append({"label": label, "x": float(pos[0]), "y": float(pos[1]),
+                        "in": nxt - t, "active": active})
+        return out
+
     # ------------------------------------------------------------- routes
 
     def route(self, role="jungle"):
