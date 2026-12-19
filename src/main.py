@@ -20,7 +20,7 @@ from core.translations import Translator, _t
 from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 
-CURRENT_VERSION = "1.2.0"
+CURRENT_VERSION = "1.3.1"
 API_BASE_URL = "https://kuzenbot.duckdns.org/api/v1"
 
 STATE_LOADING = "loading"
@@ -282,7 +282,7 @@ class UpdateCheckerWorker(QThread):
     update_available = pyqtSignal(str, str)
 
     def run(self):
-        url = "https://raw.githubusercontent.com/kicpir99/KuzenBot/main/version.json"
+        url = "https://raw.githubusercontent.com/wdnameless/KuzenBot/main/version.json"
         
         try:
             req = urllib.request.Request(url, headers={'User-Agent': 'KuzenBot-Updater'})
@@ -290,7 +290,7 @@ class UpdateCheckerWorker(QThread):
                 data = json.loads(response.read().decode('utf-8'))
                 
                 latest_version = data.get("version", "1.0.0")
-                download_url = data.get("url", "https://github.com/kicpir99/KuzenBot/releases")
+                download_url = data.get("url", "https://github.com/wdnameless/KuzenBot/releases")
                 
                 curr_parts = [int(x) for x in CURRENT_VERSION.split(".")]
                 latest_parts = [int(x) for x in latest_version.split(".")]
@@ -315,7 +315,9 @@ class UpdateDownloaderWorker(QThread):
         try:
             temp_dir = tempfile.gettempdir()
             import time
-            installer_name = f"KuzenBot_Update_{int(time.time())}.exe"
+            from urllib.parse import urlparse
+            _ext = os.path.splitext(urlparse(self.download_url).path)[1] or ".exe"
+            installer_name = f"KuzenBot_Update_{int(time.time())}{_ext}"
             installer_path = os.path.join(temp_dir, installer_name)
             
             def report_hook(block_num, block_size, total_size):
@@ -378,6 +380,24 @@ class SmiteController(QObject):
         self._active_threads = set()
         self.process_monitor = ProcessMonitorWorker("hemingway")
 
+        # --- SmiteBrain assistant panel (optional; never breaks the main overlay) ---
+        self.advisor = None
+        self.assistant = None
+        try:
+            from core.advisor import Advisor
+            from core.qol import QoL
+            from ui.assistant_panel import AssistantPanel
+            self.advisor = Advisor(rank=self._config.get("assistant_rank", "master"))
+            self.assistant = AssistantPanel(
+                self._config, self.advisor,
+                QoL(resource_path("assets", "qol_timers.json")),
+                on_change=self._save_config,
+            )
+            self.assistant.hide()
+        except Exception as _e:
+            logger.warning(f"[Assistant] init failed: {_e}")
+            self.assistant = None
+
         self.debounce_timer = QTimer()
         self.debounce_timer.setSingleShot(True)
         self.debounce_timer.timeout.connect(self._on_debounce_timeout)
@@ -412,6 +432,11 @@ class SmiteController(QObject):
         self.scanner.god_detected.connect(self.on_god_detected)
         self.scanner.lobby_joined.connect(self.on_lobby_joined)
         self.scanner.match_started.connect(self.on_match_started)
+        if self.assistant is not None:
+            self.scanner.ally_picked.connect(self.assistant.on_ally_picked)
+            self.scanner.god_detected.connect(self.assistant.set_my_god)
+            self.scanner.match_clock_started.connect(self.assistant.on_clock_start)
+            self.scanner.match_ended.connect(self.assistant.on_clock_stop)
         self.process_monitor.game_started.connect(self.on_game_started)
         self.process_monitor.game_stopped.connect(self.on_game_stopped)
         self.overlay.position_changed.connect(self._on_overlay_position_changed)
@@ -454,6 +479,7 @@ class SmiteController(QObject):
         self.hotkey_listener.toggle_source.connect(self.overlay._toggle_build_source)
         self.hotkey_listener.trigger_auto_search.connect(self.on_auto_mode_selected)
         self.hotkey_listener.toggle_size_mode.connect(self.overlay.toggle_mode)
+        self.hotkey_listener.assistant_advice.connect(self._show_items_advice)
         self._rebuild_shortcuts(self._config)
         self.app.aboutToQuit.connect(self._on_app_quit)
 
@@ -532,6 +558,12 @@ class SmiteController(QObject):
         
         always_top = config.get("always_on_top", True)
         self.overlay.set_always_on_top(always_top)
+        if getattr(self, "assistant", None) is not None:
+            self.assistant.apply_config(config)
+            if not config.get("assistant_enabled", True):
+                self.assistant.hide()
+            elif self.overlay.isVisible() and not self.assistant.isVisible():
+                self._show_assistant()
 
         monitor_id = config.get("monitor_id", 0)
         if monitor_id != self._current_monitor_id:
@@ -571,7 +603,7 @@ class SmiteController(QObject):
         expected_actions = [
             "show_hide", "lock_unlock", "next_build", 
             "prev_build", "quick_search", "toggle_source",
-            "quick_auto_search", "toggle_size"
+            "quick_auto_search", "toggle_size", "assistant_advice"
         ]
         
         # Sprawdzamy czy w configu brakuje jakichś wartości i dodajemy domyślne
@@ -598,6 +630,7 @@ class SmiteController(QObject):
             "quick_auto_search": "Alt+A",
             "toggle_size": "Alt+M",
             "toggle_source": "Alt+Q",
+            "assistant_advice": "Alt+I",
         }
         return defaults.get(action, "")
 
@@ -632,6 +665,7 @@ class SmiteController(QObject):
         self.overlay.show()
         self.overlay.raise_()
         self.overlay.activateWindow()
+        self._show_assistant()
 
     def _on_tray_activated(self, reason):
         if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
@@ -753,6 +787,9 @@ class SmiteController(QObject):
 
     def on_lobby_joined(self):
         """Handles lobby entry event."""
+        if self.assistant is not None:
+            self.assistant.clear_draft()
+            self.assistant.set_phase("lobby")
         if self._config.get("auto_mini_on_match", False):
             if getattr(self.overlay, '_is_locked', False):
                 self.overlay.toggle_click_through()
@@ -768,6 +805,17 @@ class SmiteController(QObject):
             
             self.overlay.auto_wait_screen.show_lobby_waiting()
             self.overlay.navigate_to("auto_wait")
+
+    def _show_items_advice(self):
+        """Hotkey: popup menu with item advice for the current god (SmiteBrain)."""
+        if self.assistant is None:
+            return
+        if not self._config.get("assistant_enabled", True):
+            return
+        try:
+            self.assistant.show_advice_menu()
+        except Exception as e:
+            logger.warning(f"[Assistant] advice popup error: {e}")
 
     def on_match_started(self):
         """Handles match map loaded event."""
@@ -1094,6 +1142,8 @@ class SmiteController(QObject):
     def toggle_visibility(self):
         if self.overlay.isVisible():
             self.overlay.hide()
+            if self.assistant is not None and self.assistant.isVisible():
+                self.assistant.hide()
             if not self.tray_icon.isVisible():
                 self.tray_icon.show()
         else:
@@ -1102,6 +1152,7 @@ class SmiteController(QObject):
             self.overlay.show()
             self.overlay.raise_()
             self.overlay.activateWindow()
+            self._show_assistant()
 
     def _load_config(self) -> dict:
         import json
@@ -1135,6 +1186,16 @@ class SmiteController(QObject):
             },
             "theme": "gold",
             "opacity_app": 1.0,
+            # --- SmiteBrain Assistant (Панель помощника) ---
+            "assistant_enabled": True,
+            "assistant_draft": True,
+            "assistant_items": True,
+            "assistant_wave": True,
+            "assistant_jungle": True,
+            "assistant_role": "jungle",
+            "assistant_rank": "master",
+            "assistant_enemies": [],
+            "assistant_my_god": "",
         }
         if os.path.exists(config_path):
             try:
@@ -1305,12 +1366,32 @@ class SmiteController(QObject):
             self.overlay.show()
             self.overlay.raise_()
             self.overlay.activateWindow()
+        self._show_assistant()
+
+    def _show_assistant(self):
+        if self.assistant is None or not self._config.get("assistant_enabled", True):
+            return
+        if not self.assistant.isVisible():
+            try:
+                geo = self.overlay.geometry()
+                x = geo.right() + 10
+                screen = QGuiApplication.primaryScreen().availableGeometry()
+                if x + 380 > screen.right():
+                    x = max(screen.left(), geo.left() - 380)
+                self.assistant.move(max(screen.left(), x), geo.top())
+            except Exception:
+                pass
+            self.assistant.show()
+            self.assistant.raise_()
+            self.assistant.refresh_draft()
 
     def on_game_stopped(self):
         """Called when the Smite 2 process has exited."""
         print("🛑 [ProcessMonitor] Brak procesu gry. Ukrywam aplikację do zasobnika.")
         if self.overlay.isVisible():
             self.overlay.hide()
+        if self.assistant is not None and self.assistant.isVisible():
+            self.assistant.hide()
             
         # Niezależnie od tego czy overlay był widoczny, wymuszamy pokazanie ikony w trayu
         if not self.tray_icon.isVisible():
@@ -1379,11 +1460,66 @@ class SmiteController(QObject):
         """Launches the silent installer and shuts down the current app."""
         print(f"✅ [Updater] Pobrane! Uruchamiam instalator z: {installer_path}")
         self.overlay.btn_update.setText(_t("update_installing"))
-        
-        # Otwiera instalator z wbudowaną dla Inno Setup flagą /SILENT 
+
+        if installer_path.lower().endswith(".zip"):
+            self._apply_zip_update(installer_path)
+            return
+
+        # Otwiera instalator z wbudowaną dla Inno Setup flagą /SILENT
         subprocess.Popen([installer_path, '/SILENT', '/SP-'])
-        
+
         # Zamykamy aplikację, aby instalator mógł nadpisać pliki!
+        self._exit_app()
+
+    def _apply_zip_update(self, zip_path):
+        """Portable (one-dir) self-update: extract zip to temp, then a detached cmd
+        waits for this process to exit, robocopies files over the app folder and relaunches."""
+        import zipfile, tempfile, time as _time
+        try:
+            staging = os.path.join(tempfile.gettempdir(), f"KuzenBot_update_{int(_time.time())}")
+            os.makedirs(staging, exist_ok=True)
+            with zipfile.ZipFile(zip_path) as z:
+                z.extractall(staging)
+            root = staging
+            for r, _dirs, files in os.walk(staging):
+                if "KuzenBot_App.exe" in files:
+                    root = r
+                    break
+            else:
+                raise RuntimeError("KuzenBot_App.exe not found in update zip")
+            if not getattr(sys, "frozen", False):
+                raise RuntimeError("zip update is only for the frozen build")
+            app_dir = os.path.dirname(os.path.abspath(sys.executable))
+        except Exception as e:
+            print(f"⚠️ [Updater] zip update failed: {e}")
+            if hasattr(self.overlay, 'btn_update'):
+                self.overlay.btn_update.setText(_t("update_error"))
+            return
+
+        script = os.path.join(staging, "apply_update.cmd")
+        log = os.path.join(tempfile.gettempdir(), "kuzenbot_update.log")
+        exe_path = os.path.join(app_dir, "KuzenBot_App.exe")
+        lines = [
+            "@echo off",
+            f'echo [%date% %time%] update "{root}" -^> "{app_dir}" >> "{log}"',
+            ":wait",
+            "ping -n 2 127.0.0.1 >nul",
+            'tasklist /FI "IMAGENAME eq KuzenBot_App.exe" | find /I "KuzenBot_App.exe" >nul',
+            "if not errorlevel 1 goto wait",
+            f'robocopy "{root}" "{app_dir}" /E /IS /IT /R:3 /W:2 /NFL /NDL /NJH /NJS /NP >> "{log}" 2>&1',
+            f'start "" "{exe_path}"',
+            "exit /b 0",
+        ]
+        try:
+            with open(script, "w", encoding="ascii", errors="replace", newline="\r\n") as f:
+                f.write("\r\n".join(lines) + "\r\n")
+            flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            subprocess.Popen(["cmd.exe", "/c", script], creationflags=flags, close_fds=True)
+        except Exception as e:
+            print(f"⚠️ [Updater] failed to launch update script: {e}")
+            if hasattr(self.overlay, 'btn_update'):
+                self.overlay.btn_update.setText(_t("update_error"))
+            return
         self._exit_app()
 
     def run(self):

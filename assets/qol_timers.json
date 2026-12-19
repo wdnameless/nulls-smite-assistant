@@ -1,0 +1,181 @@
+{
+  "_source": "SMITE 2 OB47 era defaults; checked 2026-12; update alongside patches. Times are match clock (mm:ss from Match State InProgress).",
+  "wave": {
+    "interval": 30.0,
+    "mid_contact": 23.0,
+    "side_contact": 28.0,
+    "brute_minutes": [
+      7,
+      15,
+      23
+    ],
+    "_note": "Minions spawn every 30s. Mid lanes meet ~23s after spawn, side lanes ~28s. Waves gain a brute at 7:00, 15:00, 23:00."
+  },
+  "clock_events": [
+    {
+      "t": 15,
+      "label": "Gold Fury pots (0:15)",
+      "repeat": null
+    },
+    {
+      "t": 60,
+      "label": "Rotating Harpies (1:00, then every 1:30)",
+      "repeat": 90
+    },
+    {
+      "t": 95,
+      "label": "Первый мид-бафф / Оракулы (1:35)",
+      "repeat": null
+    },
+    {
+      "t": 360,
+      "label": "Moonlight Phase #1 (6:00) — база-телепорты открываются",
+      "repeat": 360
+    },
+    {
+      "t": 420,
+      "label": "Бруты в волнах (7:00)",
+      "repeat": null
+    },
+    {
+      "t": 900,
+      "label": "Бруты в волнах (15:00)",
+      "repeat": null
+    },
+    {
+      "t": 1380,
+      "label": "Бруты в волнах (23:00)",
+      "repeat": null
+    },
+    {
+      "t": 600,
+      "label": "Fire Giant окно (10:00, ориентир — проверь по патчу)",
+      "repeat": null
+    },
+    {
+      "t": 660,
+      "label": "Pyromancer (11:00, ориентир OB9)",
+      "repeat": null
+    }
+  ],
+  "camps": {
+    "blue": {
+      "name": "Blue Buff (Satyr)",
+      "respawn": 180
+    },
+    "red": {
+      "name": "Red Buff (Manticore)",
+      "respawn": 180
+    },
+    "purple": {
+      "name": "Purple Buff (Chimera)",
+      "respawn": 180
+    },
+    "yellow": {
+      "name": "Yellow Buff (Pathfinder)",
+      "respawn": 180
+    },
+    "wraith": {
+      "name": "Neutral (Wraiths)",
+      "respawn": 180
+    },
+    "cyclops": {
+      "name": "Cyclops",
+      "respawn": 240
+    },
+    "scorpion": {
+      "name": "Scorpion",
+      "respawn": 240
+    },
+    "harpy": {
+      "name": "Harpy",
+      "respawn": 90
+    },
+    "firebrand": {
+      "name": "Firebrand (в яме FG)",
+      "respawn": 120
+    }
+  },
+  "routes": {
+    "jungle": {
+      "title": "Jungle: стартовый маршрут (OB9-ориентир, обновляй под патч)",
+      "steps": [
+        {
+          "name": "Blue Buff",
+          "camp": "blue",
+          "note": "отдай соло-лейнеру"
+        },
+        {
+          "name": "Red Buff",
+          "camp": "red",
+          "note": "тяни к миду — отдай миду"
+        },
+        {
+          "name": "Cyclops",
+          "camp": "cyclops",
+          "note": "вдвоём с мидом; нужен 2 ур. + Sundering Arc"
+        },
+        {
+          "name": "Первый нейтрал (контест)",
+          "camp": "wraith",
+          "note": "если мид не помогает — противоположный нейтрал"
+        },
+        {
+          "name": "Opposite Neutral (Wraiths)",
+          "camp": "wraith",
+          "note": ""
+        },
+        {
+          "name": "Cyclops (2-й)",
+          "camp": "cyclops",
+          "note": ""
+        },
+        {
+          "name": "Raptors near Duo",
+          "camp": "harpy",
+          "note": ""
+        },
+        {
+          "name": "Yellow Buff",
+          "camp": "yellow",
+          "note": ""
+        },
+        {
+          "name": "Final Raptors",
+          "camp": "harpy",
+          "note": ""
+        },
+        {
+          "name": "Rotating Harpy (1:00+)",
+          "camp": "harpy",
+          "note": "по часам: 1:00, потом каждые 1:30"
+        },
+        {
+          "name": "Scorpion",
+          "camp": "scorpion",
+          "note": ""
+        },
+        {
+          "name": "Final Harpy",
+          "camp": "harpy",
+          "note": ""
+        },
+        {
+          "name": "Stacked Rotating Harpies",
+          "camp": "harpy",
+          "note": "добор до 5 уровня"
+        },
+        {
+          "name": "GANK (дуо, 5 ур.)",
+          "camp": null,
+          "note": "затем ротация на соло: респавн Blue"
+        },
+        {
+          "name": "Blue → Red → Neutral (респавны)",
+          "camp": "blue",
+          "note": "дальше по кругу"
+        }
+      ]
+    }
+  }
+}

@@ -12,6 +12,7 @@ class HotkeyListener(QThread):
     toggle_source = pyqtSignal()
     trigger_auto_search = pyqtSignal()
     toggle_size_mode = pyqtSignal()
+    assistant_advice = pyqtSignal()
 
     def __init__(self):
         super().__init__()
@@ -28,6 +29,7 @@ class HotkeyListener(QThread):
             "quick_search": self.request_god_change,
             "toggle_size": self.toggle_size_mode,
             "toggle_source": self.toggle_source,
+            "assistant_advice": self.assistant_advice,
         }
 
     def update_hotkeys(self, new_keybinds):

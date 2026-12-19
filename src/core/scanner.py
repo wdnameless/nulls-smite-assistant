@@ -14,6 +14,9 @@ class GameScanner(QThread):
     god_detected = pyqtSignal(str) 
     lobby_joined = pyqtSignal()
     match_started = pyqtSignal()
+    ally_picked = pyqtSignal(int, str)     # (slot 0..4, english god name)
+    match_clock_started = pyqtSignal()     # Match State Changed -> InProgress
+    match_ended = pyqtSignal()             # Match State Changed -> LeavingMap
 
     def __init__(self):
         super().__init__()
@@ -213,15 +216,27 @@ class GameScanner(QThread):
                         logger.info("[Scanner] Wykryto załadowanie mapy meczowej (Start meczu).")
                         self.match_started.emit()
                     
-                    if "Ally 0 Skin" in line:
-                        match = re.search(r"Ally 0 Skin (.+?)$", line)
-                        if match and match.group(1).strip():
-                            raw_local = match.group(1).strip()
+                    if "Match State Changed" in line:
+                        if "to InProgress" in line:
+                            self.match_clock_started.emit()
+                        elif "to LeavingMap" in line or "to WaitingPostMatch" in line:
+                            self.match_ended.emit()
+
+                    if "Ally " in line and " Skin " in line:
+                        match = re.search(r"Ally (\d+) Skin (.+?)$", line)
+                        if match and match.group(2).strip():
+                            raw_local = match.group(2).strip()
+                            try:
+                                slot = int(match.group(1))
+                            except ValueError:
+                                slot = -1
                             god_name = self._match_god_name(raw_local)
-                            if god_name and god_name != self.last_emitted_god:
-                                logger.info(f"[Scanner] Wykryto wybór gracza: {god_name} (Odczyt z gry: {raw_local})")
-                                self.last_emitted_god = god_name
-                                self.god_detected.emit(god_name)
+                            if god_name and slot >= 0:
+                                self.ally_picked.emit(slot, god_name)
+                                if slot == 0 and god_name != self.last_emitted_god:
+                                    logger.info(f"[Scanner] Wykryto wybór gracza: {god_name} (Odczyt z gry: {raw_local})")
+                                    self.last_emitted_god = god_name
+                                    self.god_detected.emit(god_name)
 
         except Exception as e:
             logger.error(f"[Scanner] Blad podczas odczytu logow: {e}", exc_info=True)

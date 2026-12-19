@@ -191,6 +191,7 @@ class SettingsDialog(QDialog):
         self.tabs.addTab(self._build_general_tab(), _t("tab_general"))
         self.tabs.addTab(self._build_keybinds_tab(), _t("tab_keybinds"))
         self.tabs.addTab(self._build_visuals_tab(), _t("tab_visuals"))
+        self.tabs.addTab(self._build_assistant_tab(), "Помощник")
         
         self.tab_about = QWidget()
         about_layout = QVBoxLayout(self.tab_about)
@@ -470,6 +471,7 @@ class SettingsDialog(QDialog):
             ("quick_search", _t("key_search")),
             ("toggle_size", _t("key_toggle_size")),
             ("toggle_source", _t("key_toggle")),
+            ("assistant_advice", "Предметы — попап (SmiteBrain)"),
         ]
         for action_key, action_label in actions:
             row = QWidget()
@@ -558,6 +560,7 @@ class SettingsDialog(QDialog):
             "quick_search": "Alt+D",
             "toggle_size": "Alt+M",
             "toggle_source": "Alt+Q",
+            "assistant_advice": "Alt+I",
         }
         return defaults.get(action, "")
 
@@ -662,6 +665,45 @@ class SettingsDialog(QDialog):
             data["current"] = default
             data["label"].setText(default)
             self._config.setdefault("keybinds", {})[action_key] = default
+
+    # ── Assistant tab (SmiteBrain) ──────────────────────────────
+    def _build_assistant_tab(self):
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+        layout.setContentsMargins(0, 5, 5, 5)
+        layout.setSpacing(10)
+        group = QGroupBox("SmiteBrain: помощник (драфт, предметы, таймеры)")
+        group.setStyleSheet("""
+            QGroupBox {
+                color: #94a3b8; font-size: 10px; font-weight: 800;
+                border: 1px solid rgba(255,255,255,0.06);
+                border-radius: 8px; padding: 14px 10px 8px; margin-top: 8px;
+            }
+            QGroupBox::title { subcontrol-origin: margin; padding: 0 6px; }
+        """)
+        gl = QVBoxLayout(group)
+        intro = QLabel("Данные: SmiteBrain API (ranked Conquest; CC BY 4.0 \"Stats by smitebrain\"). "
+                       "Все выключатели действуют на панель помощника (не на основной оверлей билдов).")
+        intro.setWordWrap(True)
+        intro.setStyleSheet("color:#94a3b8; font-size:10px;")
+        gl.addWidget(intro)
+        defs = [
+            ("assistant_enabled", "Включить панель помощника поверх игры"),
+            ("assistant_draft", "Драфт-помощник: контр-пики против вражеских богов"),
+            ("assistant_items", "Рекомендации предметов под моего бога и врагов"),
+            ("assistant_wave", "Wave-таймер и таймеры событий (волна, бафы, фазы)"),
+            ("assistant_jungle", "Маршрут фарма леса (джангл)"),
+        ]
+        self._assistant_boxes = {}
+        for key, text in defs:
+            cb = QCheckBox(text)
+            cb.setChecked(bool(self._config.get(key, True)))
+            cb.toggled.connect(lambda v, k=key: self._config.__setitem__(k, bool(v)))
+            gl.addWidget(cb)
+            self._assistant_boxes[key] = cb
+        layout.addWidget(group)
+        layout.addStretch(1)
+        return tab
 
     # ── Visuals tab ──────────────────────────────────────────────
     def _build_visuals_tab(self):

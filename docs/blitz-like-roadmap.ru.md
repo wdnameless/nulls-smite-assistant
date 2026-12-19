@@ -1,0 +1,119 @@
+# KuzenBot → Blitz-подобный ассистент для SMITE 2 — план
+
+## 1. Что уже умеет KuzenBot (по исходникам `D:\games\KuzenBot-src`)
+- PyQt6 оверлей поверх игры (always-on-top, режимы Extended/Mini, Ghost Mode = click-through, горячие клавиши, темы).
+- `src/core/scanner.py` — `GameScanner(QThread)` хвостом читает `%LOCALAPPDATA%\SMITE2Alpha\Saved\Logs\Hemingway.log`:
+  - `TransitionToDraftState ... CharacterDraft` → `lobby_joined`;
+  - `Bringing World /Game/Maps/...` (не `/Lobbies/`) → `match_started`;
+  - `Ally N Skin <god>` → `god_detected` (N = слот союзника, 0..4).
+- Данные билдов: свой бэкенд `https://kuzenbot.duckdns.org/api/v1` (`/builds/{god}`, `/stats/{god}`, `/details`) — скрейп smitesource; иконки с cdn.smitesource.com; `assets/gods_db.json`, `items.json`, `god_aliases.json`.
+- `src/main.py`: `SmiteController` — связка scanner → worker'ы → overlay; авто-режим (debounce 1.5 с).
+
+Чего НЕТ: данных о живом матче (голд, предметы, уровень, таймеры, вражеские пики), мета-статистики по богам/матчапам, рекомендаций пика.
+
+## 2. Как это устроено в Blitz.gg / Porofessor (LoL)
+- **LCU API** (локальный HTTPS-API клиента League, auth из lockfile) — champion select: свои/чужие пики и баны, роли, таймеры.
+- **Live Client Data API** (`https://127.0.0.1:2999/liveclientdata/allgamedata`) — во время игры: чемпион, уровень, золото, предметы, gameTime, игроки, события (убийства, драконы, барон, турели), способности. Из этого: «следующий предмет», таймеры дракона/барона, winrate матчапа.
+- **Riot Developer API / своя БД** — статистика для пиков/билдов; оверлей рисует рекомендации в champ select и in-game.
+- Оверлей: прозрачное click-through окно Electron; данные — с localhost API.
+- Ранняя версия Blitz (2018, open beta) делала champion select через **computer vision** (скриншот → распознавание чемпионов) — это ровно наш путь для SMITE 2.
+
+## 3. Что есть в SMITE 2 вместо LCU / Live Client API
+- Локального API игра не даёт; Hi-Rez API для SMITE 2 нет (есть `hirezstudios/s2rh_pythonsdk` — RallyHere SDK, нужен партнёрский доступ; для пост-матч статистики).
+- **smitebrain API** (https://api.smitebrain.com) — бесплатный, без ключа, beta, CC BY 4.0 («Stats by smitebrain»):
+  - `GET /v1/names` → `{"id":"god_1","slug":"ymir","name":"Ymir"}` (маппинг id↔имя);
+  - `GET /v1/stats/gods?rank=master&role=jungle&sort=winRateLowerBound&minGames=50` → winRate, pickRate, roles[];
+  - `GET /v1/stats/gods/{god}` → аспекты, item stats, matchup list;
+  - `GET /v1/stats/gods/{god}/matchups?order=worst` → «против кого бог плох»;
+  - `GET /v1/stats/matchups?role=jungle&opponent=Anubis,Thor&rank=master` → **picks_against**: `{god, games, winRate, against:{games,wins,winRate,delta}}` — готовые контр-пики под драфт;
+  - `GET /v1/recent-builds/{god}?rank=master&role=mid&result=win&limit=2` → equipment: starter/relic/core/curio (item_id);
+  - `GET /v1/items`, `/v1/gods` (способности, базовые статы, аспекты, скины), `/v1/stats/items`, `/v1/stats/aspects`, `/v1/stats/patches`, `/v1/patches`, `/v1/ranks`, `/v1/media/...`;
+  - ETag + `If-None-Match`, 429 `Retry-After`; окно по умолчанию 30d, rank по умолчанию можно master.
+  - Проверено 19.12.2026: `matchups?role=jungle&opponent=Anubis,Thor` → `god_29` 1628 игр winRate 0.5608, against 41 игр 0.6098 delta +0.0489.
+- Лог игры (`Hemingway.log`): драфт-состояния, `Ally N Skin X`, загрузка карты, `Match State Changed ... InProgress`, PEX. Нет: голд, предметы, убийства, таймеры, вражеские пики.
+- **Экран (CV)**: OCR + template matching — единственный безопасный канал живого состояния (без чтения памяти/инжектов).
+
+## 4. Маппинг фич Blitz → SMITE 2
+| Blitz (LoL) | Аналог в SMITE 2 | Источник данных |
+|---|---|---|
+| Champ select: контр-пики, winrate, синергия | Драфт-лобби: своя роль, пики союзников (лог), враги (CV/ручной ввод); топ-пики против врагов | smitebrain `/v1/stats/matchups` |
+| Тир-лист меты | Тир-лист по роли/рангу + win/pick rate | `/v1/stats/gods?role=&rank=` |
+| Авто-билд | Билды | уже есть (smitesource) + `/v1/recent-builds/{god}` |
+| «Следующий предмет» в бою | Определить голд/купленное → подсветить следующий предмет + «ещё N голды» | OCR HUD (голд) + items.json (cost) |
+| Порядок прокачки скиллов | `ability_priority` из билда — в mini-панели | assets/details билда |
+| Таймеры дракона/барона | Таймеры баффов/эпиков (конфиг по карте) от событий | game clock OCR / статичный таймер от старта |
+| Матчап-инфо в бою | Δ winrate моей команды vs врагов по матчапам | `/v1/stats/gods/{god}/matchups` |
+| Post-game разбор | Ограниченно (smitebrain не даёт игроков; RallyHere SDK) | s2rh_pythonsdk |
+
+## 5. Архитектура изменений в KuzenBot
+1. `src/core/smitebrain.py` — клиент (requests, ETag-кэш в `%LOCALAPPDATA%\KuzenBot\smitebrain\`, TTL; names→ids; методы `god_stats`, `picks_against`, `god_matchups`, `recent_builds`, `items`).
+2. `src/core/draft_state.py` — состояние драфта: allies[5], enemies[5], bans, my_role, стадия; Qt-сигналы.
+3. `src/core/screen_vision.py` — `mss` захват + `opencv` (template match) + OCR (WinRT OCR `winrt-Windows.Media.Ocr` или rapidocr/tesseract):
+   - `ocr_gold()`, `ocr_clock()`, `read_inventory()`, `recognize_draft_picks()` (портреты богов из assets/gods/*.png по слотам экрана драфта), `kill_feed()`.
+   - Запуск только при `match_started` / в лобби; 1–4 Гц; кропы и координаты — в конфиг (калибровка под 1920×1080, масштаб по DPI).
+4. `src/core/draft_advisor.py` — чистая логика: рекомендация пика (top-N picks_against c учётом minGames), тир-бейджи, «опасные враги», Δ матчапа команды.
+5. UI: новая страница «Draft» в `src/ui/screens/` + виджеты mini-панели (next item, таймеры, тир). Точки в `main.py`: подписки на `scanner.draft_updated`/`vision.live_state`, старт/стоп по `match_started`/`LeavingMap`.
+6. Упаковка: в `KuzenBot.spec` добавить mss, cv2, winrt; тесты для advisor на фикстурах ответов API.
+
+## 6. Фазы
+- **Phase 1** (без CV): smitebrain-клиент + вкладка «Мета» (тир-лист по роли, win/pick rate; после `Ally 0 Skin` — карточка бога; ручной выбор врагов → контр-пики `picks_against`).
+- **Phase 2**: драфт-ассистент — авто-свои пики из лога; враги CV (или быстрый ручной ввод); рекомендации «кого взять» по каждому ходу.
+- **Phase 3**: live-панель — OCR голда/таймера → «следующий предмет», подсветка по накоплению, ability order.
+- **Phase 4**: таймеры (конфиг карт), kill-feed OCR, пост-матч.
+- **Phase 5**: UX/полировка под Blitz.
+
+## 7. Риски/замечания
+- Античит: только внешний оверлей + лог + скриншот (как сейчас); чтение памяти/инжект — нет.
+- OCR зависит от HUD/разрешения — нужна калибровка под 1920×1080 (у пользователя он) + масштаб DPI.
+- smitebrain — beta, без гарантий; кэшировать и деградировать мягко (офлайн-билды остаются).
+- Таймеры SMITE 2 — статичные расписания (меняются с патчами) + события из kill-feed.
+
+
+## 8. Реализовано (v0.1 помощника, 19.12.2026)
+- `src/core/smitebrain.py` — клиент SmiteBrain API: `/v1/names`, `/v1/items`, `/v1/stats/gods`,
+  `/v1/stats/gods/{god}`, `/v1/stats/gods/{god}/matchups`, `/v1/stats/matchups` (picks_against),
+  `/v1/recent-builds/{god}`; ETag-кэш на диске (`%LOCALAPPDATA%\KuzenBot\smitebrain`), TTL 6ч, 429 Retry-After, офлайн-фолбэк на кэш.
+- `src/core/advisor.py` — Advisor: `pick_recommendations(role, enemies)`, `team_winrates`, `matchups_vs`,
+  `item_recommendations(god, role, enemies)` — по билдам против конкретных врагов (порог 15 билдов),
+  иначе общие билды бога, иначе `god_detail.core`; рейтинг item по Wilson lower bound (z=1.96).
+- `src/core/qol.py` + `assets/qol_timers.json` — wave timer (волны 30с, контакт mid 23с / side 28с, бруты 7/15/23),
+  clock events (Gold Fury pots 0:15, Rotating Harpies 1:00/1:30, первый мид-бафф/Оракулы 1:35, Moonlight Phase 6:00 + каждые 6:00, бруты, FG/Pyromancer ориентиры),
+  jungle route (15 шагов: Blue→Red→Cyclops→нейтрал→...→ганг), респавны из конфига.
+- `src/core/scanner.py` — новые сигналы: `ally_picked(slot, god)`, `match_clock_started` (Match State → InProgress),
+  `match_ended` (→ LeavingMap); разбор `Ally N Skin X` для всех слотов.
+- `src/ui/assistant_panel.py` — плавающая панель Assistant (drag, topmost, frameless): блоки Драфт (роль, враги, мой бог, контр-пики, тим-винрейты), Предметы (с источником/выборкой), Таймеры (волна/события), Маршрут леса (◀▶ шаги), вызовы в фоне (_Async через QThread-сигнал).
+- `src/ui/settings_dialog.py` — новая вкладка «Помощник»: 5 тумблеров (`assistant_enabled|draft|items|wave|jungle`).
+- `src/main.py` — создание AssistantPanel (try/except — не ломает приложение), подключение сигналов сканера, показ при старте процесса игры / скрытие при выходе, применение конфига, `_show_assistant()` рядом с overlay.
+- Конфиг: `assistant_enabled/draft/items/wave/jungle` (bool), `assistant_role`, `assistant_rank`, `assistant_enemies` (list до 5), `assistant_my_god`.
+- Проверено: py_compile всех файлов; живой прогон Advisor/qol (Bastet 65.8% vs Thor+Zeus; предметы; волна #1 0:26 mid 0:19); offscreen-смоук AssistantPanel с QT_QPA_PLATFORM=offscreen — все секции заполнены, шаги маршрута листаются.
+- TODO: Icons in panel; popup-menu by hotkey for items; daily-обновление qol_timers.json по патчам; роль по умолчанию из MAIN; OCR-опция для голда (не делаем сейчас).
+
+
+## 9. План «как Blitz GG» (обновлено 19.12.2026, сборка 1.3.0)
+
+### Сделано в этой итерации
+- [x] **Портативная сборка 1.3.0** (PyInstaller one-dir, 124 МБ): пересобрана и выложена в `D:\games\KuzenBot`
+      (бэкап старой 1.2.0 — `D:\games\KuzenBot_backup_1_2_0`). Запущена на проверку: окна overlay + панель видны, ошибок в логе нет.
+- [x] **Фазовый UI панели**: фаза `lobby/draft` — блок Драфт (роль, враги, мой бог, контр-пики, тир-лист);
+      фаза `ingame` (сигнал Match State→InProgress) — блоки Предметы, Таймеры, Маршрут леса; драфт-блок скрывается;
+      заголовок меняется «Драфт» ↔ «В игре». `match_ended` → снова lobby.
+- [x] **Тир-лист**: `Advisor.tier_list(role)` — S/A/B/C/D по `winRateLowerBound` (порог ≥30 игр, сортировка по API).
+      В драфт-блоке: топ-4 роли + тир/винрейт моего бога.
+- [x] Синхронизация пиков: `ally_picked(slot, god)` из лога `Ally N Skin`; `god_detected` → мой бог; авто-показ при старте процесса игры.
+
+### Следующие шаги (в работе / план)
+- [ ] **Билды-варианты (tier builds)**: группировать recent-builds по набору core-предметов → винрейт билда vs враги
+      («этот билд против Thor — 62%, другой — 48%»); вывод в блок Предметы.
+- [ ] **Starters / relics / curios** (сейчас только core): из recent-builds + god_detail.
+- [ ] **Свой канал обновлений по кнопке**: приложение уже умеет проверять version.json и качать установщик.
+      Нужен доступ к репозиторию-фиду (форк/репо `wdnameless/KuzenBot` в его gh); затем переключить URL на свой фид
+      и научить updater принимать onedir-zip (сейчас ждёт installer .exe). Требует github-доступа/решения.
+- [ ] **Тир-лист отдельным экраном** (не только строкой в драфт-блоке): таблица роль×ранг, фильтр пикрейта.
+- [ ] **OCR-голод (опция)**: «следующий предмет» по текущему золоту; тумблер выключен по умолчанию.
+- [ ] Хоткей-попап «Предметы» (сейчас блок в панели).
+
+### Источники статистики (что используем)
+- SmiteBrain API (api.smitebrain.com) — ranked Conquest, rank=master (obsidian/master/demigod), 30d окна:
+  тир-листы (winRateLowerBound), пик/винрейт, матчапы (против конкретных), recent-builds (core items, opponents, result) — CC BY 4.0 «Stats by smitebrain».
+- Локальные данные игры: gods_db.json/items.json/abilities, лог Hemingway.log (пики, Match State, тайминги).
+- Официального открытого API статистики у Hi-Rez нет — SmiteBrain максимально близко к «официальной» выборке (реальные ranked-матчи).
