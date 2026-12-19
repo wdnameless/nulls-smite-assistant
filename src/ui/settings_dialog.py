@@ -734,20 +734,15 @@ class SettingsDialog(QDialog):
 
     def _check_updates_clicked(self):
         """Manual update check against the feed (fork wdnameless/KuzenBot)."""
-        import urllib.request
         from PyQt6.QtWidgets import QMessageBox
-        url = "https://raw.githubusercontent.com/wdnameless/KuzenBot/main/version.json"
+        from core.update_feed import fetch_latest
         self.btn_check_upd.setEnabled(False)
         self.btn_check_upd.setText("Проверка...")
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         QApplication.processEvents()
         latest, dl, err = None, "", None
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "KuzenBot-Updater"})
-            with urllib.request.urlopen(req, timeout=6) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            latest = str(data.get("version", "0.0.0"))
-            dl = data.get("url", "")
+            latest, dl = fetch_latest(timeout=6.0)
         except Exception as e:
             err = str(e)
         QApplication.restoreOverrideCursor()

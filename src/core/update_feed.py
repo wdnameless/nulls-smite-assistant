@@ -1,0 +1,52 @@
+"""Update feed for KuzenBot portable builds (fork wdnameless/KuzenBot).
+
+Three sources, the freshest/highest version wins:
+  1. jsDelivr CDN (cache-busted fast),
+  2. raw.githubusercontent.com (may lag a few minutes behind),
+  3. GitHub contents API (Accept: raw; 60 req/h unauth limit).
+"""
+from __future__ import annotations
+
+import json
+import urllib.request
+
+FEEDS = (
+    "https://cdn.jsdelivr.net/gh/wdnameless/KuzenBot@main/version.json",
+    "https://raw.githubusercontent.com/wdnameless/KuzenBot/main/version.json",
+    "https://api.github.com/repos/wdnameless/KuzenBot/contents/version.json",
+)
+USER_AGENT = "KuzenBot-Updater"
+
+
+def version_key(v):
+    try:
+        return tuple(int(x) for x in str(v).split(".")[:4])
+    except Exception:
+        return (0,)
+
+
+def fetch_latest(timeout=6.0):
+    """Return (version, download_url) — highest version across feeds.
+
+    Raises RuntimeError with the collected feed errors when all feeds fail.
+    """
+    best = None
+    errors = []
+    for url in FEEDS:
+        try:
+            headers = {"User-Agent": USER_AGENT}
+            if url.startswith("https://api.github.com"):
+                headers["Accept"] = "application/vnd.github.raw"
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            ver = str(data.get("version", "0.0.0"))
+            dl = str(data.get("url", ""))
+            key = version_key(ver)
+            if best is None or key > best[0]:
+                best = (key, ver, dl)
+        except Exception as exc:
+            errors.append("%s: %s" % (url.split("/")[2], exc))
+    if best is None:
+        raise RuntimeError("; ".join(errors)[:300] or "no update feed available")
+    return best[1], best[2]

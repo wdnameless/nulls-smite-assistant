@@ -20,7 +20,7 @@ from core.translations import Translator, _t
 from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 
-CURRENT_VERSION = "1.3.2"
+CURRENT_VERSION = "1.3.3"
 API_BASE_URL = "https://kuzenbot.duckdns.org/api/v1"
 
 STATE_LOADING = "loading"
@@ -278,26 +278,19 @@ class ProcessMonitorWorker(QThread):
         self.running = False
 
 class UpdateCheckerWorker(QThread):
-    """Asynchronously checks for new versions on GitHub."""
+    """Asynchronously checks the update feed (fork wdnameless/KuzenBot)."""
     update_available = pyqtSignal(str, str)
 
     def run(self):
-        url = "https://raw.githubusercontent.com/wdnameless/KuzenBot/main/version.json"
-        
         try:
-            req = urllib.request.Request(url, headers={'User-Agent': 'KuzenBot-Updater'})
-            with urllib.request.urlopen(req, timeout=5) as response:
-                data = json.loads(response.read().decode('utf-8'))
-                
-                latest_version = data.get("version", "1.0.0")
-                download_url = data.get("url", "https://github.com/wdnameless/KuzenBot/releases")
-                
-                curr_parts = [int(x) for x in CURRENT_VERSION.split(".")]
-                latest_parts = [int(x) for x in latest_version.split(".")]
-                
-                if latest_parts > curr_parts:
-                    self.update_available.emit(latest_version, download_url)
-                    
+            from core.update_feed import fetch_latest
+            latest_version, download_url = fetch_latest(timeout=6.0)
+            if not download_url:
+                download_url = "https://github.com/wdnameless/KuzenBot/releases"
+            curr_parts = [int(x) for x in CURRENT_VERSION.split(".")]
+            latest_parts = [int(x) for x in latest_version.split(".")]
+            if latest_parts > curr_parts:
+                self.update_available.emit(latest_version, download_url)
         except Exception as e:
             print(f"⚠️ [Updater] Failed to check for updates: {e}")
 
